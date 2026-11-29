@@ -53,23 +53,52 @@ end
 """
     rand_binomial(rng, n, p)
 
-Draw a `Binomial(n, p)` integer. Exact (sum of Bernoullis) for `n ≤ 64`, and a
-Normal approximation (matching mean and variance, rounded and clamped to
-`[0, n]`) for larger `n` — so a super-individual cohort of `n` shares one draw.
+Draw a `Binomial(n, p)` integer. Uses exact sampling whenever
+`n * min(p, 1 - p) < 30` (via symmetry `p > 0.5 → n - Binomial(n, 1 - p)`,
+the exact O(np) geometric waiting-time algorithm for `n * p < 30`, and direct
+Bernoulli summation for `n ≤ 64`), and falls back to a Normal approximation
+(matching mean and variance, rounded and clamped to `[0, n]`) only when both
+`n * p ≥ 30` and `n * (1 - p) ≥ 30`.
 """
-function rand_binomial(rng::AbstractRNG, n::Integer, p::Real)
-    (n <= 0 || p <= 0) && return 0
-    p >= 1 && return Int(n)
-    if n <= 64
+function _rand_binomial_small_p(rng::AbstractRNG, n::Int, p::Float64)
+    μ = n * p
+    if μ < 30.0
+        # Exact Devroye / Kemp geometric waiting-time algorithm: O(np) expected time,
+        # exact for all n and arbitrarily rare p (uses -log1p(-p) to preserve precision
+        # when p ≪ 1 and avoids integer overflow when p is tiny).
+        c = -log1p(-p)
+        k = 0
+        rem = n
+        while rem > 0
+            e = Random.randexp(rng)
+            e >= rem * c && break
+            step = floor(Int, e / c) + 1
+            step > rem && break
+            rem -= step
+            k += 1
+        end
+        return k
+    elseif n <= 64
         c = 0
         for _ in 1:n
             rand(rng) < p && (c += 1)
         end
         return c
     else
-        μ = n * p
-        σ = sqrt(n * p * (1 - p))
-        return clamp(round(Int, μ + σ * randn(rng)), 0, Int(n))
+        σ = sqrt(μ * (1.0 - p))
+        return clamp(round(Int, μ + σ * randn(rng)), 0, n)
+    end
+end
+
+function rand_binomial(rng::AbstractRNG, n::Integer, p::Real)
+    (n <= 0 || p <= 0) && return 0
+    p >= 1 && return Int(n)
+    ni = Int(n)
+    pf = Float64(p)
+    if pf > 0.5
+        return ni - _rand_binomial_small_p(rng, ni, 1.0 - pf)
+    else
+        return _rand_binomial_small_p(rng, ni, pf)
     end
 end
 

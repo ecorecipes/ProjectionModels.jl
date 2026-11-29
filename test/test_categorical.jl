@@ -18,6 +18,19 @@
         @test K(-5.0, 100.0) == A[1, 40] / h                  # clamped to the domain
         @test left_kan_extension(K, domain) ≈ A               # refining, then discretising, gives the matrix back
         @test right_kan_extension(view(A, :, :), domain)(z[2], z[5]) == A[2, 5] / h
+
+        # Regression: half-open bin boundaries [a_j, a_{j+1}), with last bin closed at z_max
+        d_bdy = ContinuousDomain(0.0, 8.0, 4)                 # h = 2.0, bins [0,2), [2,4), [4,6), [6,8]
+        M = Float64[10i + j for i in 1:4, j in 1:4]
+        K_bdy = right_kan_extension(M, d_bdy)
+        h_bdy = step_size(d_bdy)
+        @test K_bdy(0.0, 0.0) == M[1, 1] / h_bdy              # z == z_min -> bin 1
+        @test K_bdy(8.0, 8.0) == M[4, 4] / h_bdy              # z == z_max -> bin m
+        for j in 2:4
+            a_j = d_bdy.lower + (j - 1) * h_bdy
+            @test K_bdy(a_j, a_j) == M[j, j] / h_bdy          # interior left edge a_j -> bin j
+            @test K_bdy(a_j - 1e-9, a_j - 1e-9) == M[j - 1, j - 1] / h_bdy
+        end
     end
 
     @testset "stratify" begin

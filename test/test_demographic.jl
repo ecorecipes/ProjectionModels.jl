@@ -16,7 +16,7 @@ using Statistics
     end
 
     @testset "rand_binomial mean/variance" begin
-        for n in (20, 500)                 # exact (≤64) and Normal-approx branches
+        for n in (20, 500, 1000)           # exact and Normal-approx branches
             xs = [rand_binomial(rng, n, 0.3) for _ in 1:20000]
             @test isapprox(mean(xs), n * 0.3; rtol=0.03)
             @test isapprox(var(xs), n * 0.3 * 0.7; rtol=0.12)
@@ -25,6 +25,24 @@ using Statistics
         @test rand_binomial(rng, 10, 0.0) == 0
         @test rand_binomial(rng, 10, 1.0) == 10
         @test rand_binomial(rng, 0, 0.5) == 0
+    end
+
+    @testset "rand_binomial rare-event exactness (regression)" begin
+        # Regression test: previously n > 64 switched unconditionally to clamped Normal,
+        # causing a ~20,000x underestimate of rare events at n = 1000, p = 1e-5.
+        n, p = 1000, 1e-5
+        reps = 100_000
+        xs = [rand_binomial(rng, n, p) for _ in 1:reps]
+        @test all(x -> 0 <= x <= n, xs)
+        @test isapprox(mean(xs), n * p; rtol=0.12)
+        @test isapprox(var(xs), n * p * (1 - p); rtol=0.15)
+        # Symmetry at high p (1 - 1e-5): failure count must match rare-event distribution
+        ys = [rand_binomial(rng, n, 1.0 - p) for _ in 1:reps]
+        @test all(y -> 0 <= y <= n, ys)
+        @test isapprox(mean(n .- ys), n * p; rtol=0.12)
+        @test isapprox(var(ys), n * p * (1 - p); rtol=0.15)
+        # Ultra-rare p must not overflow Int conversion
+        @test rand_binomial(rng, 1000, 1e-300) == 0
     end
 
     @testset "demographic_step! conditional mean = operator" begin

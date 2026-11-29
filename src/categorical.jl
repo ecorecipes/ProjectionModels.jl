@@ -1,10 +1,17 @@
 """
 Operations between kernels, matrices and block matrices that the model packages share.
 
-- **Left Kan extension**: kernel function → matrix (discretisation)
-- **Right Kan extension**: matrix → piecewise-constant kernel (refinement)
-- **Stratification**: local matrix + coupling → block-structured matrix
-- **Coarsening**: fine matrix → coarse matrix by aggregating bins
+- **`left_kan_extension`**: kernel function → matrix (quadrature discretisation)
+- **`right_kan_extension`**: matrix → piecewise-constant kernel (bin-wise embedding)
+- **`stratify`**: local matrix + coupling → block-structured matrix
+- **`coarsen`**: fine matrix → coarse matrix by aggregating bins
+
+The function names `left_kan_extension` and `right_kan_extension` are retained for API
+compatibility; mathematically they are a quadrature discretisation (projection) operator
+and a piecewise-constant embedding (prolongation) operator satisfying
+`left_kan_extension(right_kan_extension(A, dom), dom) ≈ A`, rather than a composable
+Left/Right Kan extension adjunction ``\\mathrm{Lan}_D \\dashv D^* \\dashv \\mathrm{Ran}_D``
+along the same functor.
 
 The methods here act on the core types (`ContinuousDomain`, matrices) and need no other
 package. IntegralProjectionModels.jl re-exports them. CategoricalPopulationDynamics.jl
@@ -16,16 +23,17 @@ of the same name, the names can be used unqualified whichever packages are loade
 """
     left_kan_extension(kernel_fn, domain::ContinuousDomain)
 
-Discretise a continuous kernel function `kernel_fn(z_new, z)` into a matrix
-using the midpoint rule on the given domain.
-
-This is the **left Kan extension** along the discretisation functor:
-it maps a morphism in **Krn** (Markov kernels on measurable spaces) to a
-morphism in **FinStoch** (stochastic matrices on finite sets).
+Discretise a continuous kernel density `kernel_fn(z_new, z)` into a transition matrix
+using the midpoint rule on the given domain:
 
 ``A_{ij} = h \\cdot K(z_i, z_j)``
 
-where ``h`` is the bin width and ``z_i`` are the midpoints.
+where ``h`` is the bin width and ``z_i`` are the bin midpoints.
+
+Although named `left_kan_extension` for historical API compatibility, this operation is a
+quadrature-based discretisation (projection) from continuous nonnegative transition kernels
+to finite matrices, not a literal Left Kan extension in a ``\\mathrm{Lan}_D \\dashv D^* \\dashv \\mathrm{Ran}_D``
+adjunction with [`right_kan_extension`](@ref).
 
 # Arguments
 - `kernel_fn`: a callable `(z_new, z) -> Real` giving the kernel density
@@ -34,8 +42,8 @@ where ``h`` is the bin width and ``z_i`` are the midpoints.
 # Returns
 - `A::Matrix{Float64}`: the discretised transition matrix
 
-Keyword options (another quadrature rule, positivity) are implemented by
-CategoricalPopulationDynamics.jl; see [`discretise_kernel`](@ref).
+Keyword options (another quadrature rule, positivity, column normalisation) are implemented
+by CategoricalPopulationDynamics.jl; see [`discretise_kernel`](@ref).
 """
 function left_kan_extension(kernel_fn, domain::ContinuousDomain; options...)
     isempty(options) || return discretise_kernel(kernel_fn, domain; options...)
@@ -57,7 +65,7 @@ end
 Extension point for [`left_kan_extension`](@ref) called with keyword options on a
 `ContinuousDomain`. The core package implements the midpoint rule only.
 CategoricalPopulationDynamics.jl adds the method that honours `rule`, `ensure_nonneg` and
-`normalize_rows`. Not exported.
+column normalisation (`normalize_columns` / deprecated `normalize_rows`). Not exported.
 """
 function discretise_kernel(kernel_fn, domain; options...)
     throw(ArgumentError(
@@ -68,13 +76,19 @@ end
 """
     right_kan_extension(A::AbstractMatrix, domain::ContinuousDomain)
 
-Construct a piecewise-constant kernel function from a matrix and domain.
+Construct a piecewise-constant kernel density function from a matrix and domain.
 
-This is the **right Kan extension**: the most conservative continuous
-representation of a discrete transition matrix. The resulting kernel is
-constant within each bin pair:
+Each bin ``j \\in \\{1, \\dots, m\\}`` covers the half-open interval
+``B_j = [a_j, a_{j+1})`` (with ``a_j = z_{\\min} + (j - 1)h`` and the final bin closed at
+``z_{\\max}``), clamped to ``\\{1, \\dots, m\\}`` outside ``[z_{\\min}, z_{\\max}]``:
 
 ``K_{\\mathrm{pw}}(z', z) = A_{ij} / h \\quad \\text{where } z \\in B_j,\\; z' \\in B_i``
+
+Although named `right_kan_extension` for historical API compatibility, this operation is a
+piecewise-constant embedding (prolongation) inverse on the midpoint grid to
+[`left_kan_extension`](@ref) (`left_kan_extension(right_kan_extension(A, dom), dom) ≈ A`),
+not a composable Right Kan extension in a ``\\mathrm{Lan}_D \\dashv D^* \\dashv \\mathrm{Ran}_D``
+adjunction.
 
 # Arguments
 - `A`: an `n × n` transition matrix
@@ -86,10 +100,11 @@ constant within each bin pair:
 function right_kan_extension(A::AbstractMatrix, domain::ContinuousDomain)
     z_min = domain.lower
     h = step_size(domain)
-    n = size(A, 1)
+    m_rows = size(A, 1)
+    m_cols = size(A, 2)
     function piecewise_kernel(z_new, z)
-        j = clamp(Int(ceil((z - z_min) / h)), 1, n)
-        i = clamp(Int(ceil((z_new - z_min) / h)), 1, n)
+        j = clamp(floor(Int, (z - z_min) / h) + 1, 1, m_cols)
+        i = clamp(floor(Int, (z_new - z_min) / h) + 1, 1, m_rows)
         return A[i, j] / h
     end
     return piecewise_kernel
@@ -140,9 +155,10 @@ end
 
 Coarsen a fine transition matrix to a coarser resolution by aggregating bins.
 
-This is the **pushforward** (left Kan extension) along the coarsening map
-``f\\colon \\mathrm{FinSet}(n_{\\mathrm{fine}}) \\to \\mathrm{FinSet}(n_{\\mathrm{coarse}})``.
-Each coarse bin collects contributions from the fine bins it contains.
+Each coarse bin sums incoming rows from its constituent fine bins and averages
+outgoing columns uniformly across those fine bins (exact pushforward under a uniform
+within-bin density; since all fibres have equal size `bins_per_coarse`, equal-bin
+coarsenings compose consistently).
 
 The `from_domain` and `to_domain` must share the same `[lower, upper]` bounds.
 The number of fine bins must be an integer multiple of the number of coarse bins.
