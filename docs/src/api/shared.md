@@ -7,9 +7,8 @@ loaded together.
 
 ## Kernels, matrices and block matrices
 
-Methods for the core types. IntegralProjectionModels.jl re-exports them, and
-CategoricalPopulationDynamics.jl extends them to its own domains, to projection nets and
-to Catlab's `FinFunction`.
+Methods for the core types. Downstream packages (such as `IntegralProjectionModels.jl`)
+re-export or extend these functions to their own domain types.
 
 ```@docs
 left_kan_extension

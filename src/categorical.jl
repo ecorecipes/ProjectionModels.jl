@@ -7,17 +7,14 @@ Operations between kernels, matrices and block matrices that the model packages 
 - **`coarsen`**: fine matrix → coarse matrix by aggregating bins
 
 The function names `left_kan_extension` and `right_kan_extension` are retained for API
-compatibility; mathematically they are a quadrature discretisation (projection) operator
-and a piecewise-constant embedding (prolongation) operator satisfying
-`left_kan_extension(right_kan_extension(A, dom), dom) ≈ A`, rather than a composable
-Left/Right Kan extension adjunction ``\\mathrm{Lan}_D \\dashv D^* \\dashv \\mathrm{Ran}_D``
-along the same functor.
+compatibility; they implement a quadrature discretisation (projection) operator and a
+piecewise-constant embedding (prolongation) operator satisfying
+`left_kan_extension(right_kan_extension(A, dom), dom) ≈ A`.
 
 The methods here act on the core types (`ContinuousDomain`, matrices) and need no other
-package. IntegralProjectionModels.jl re-exports them. CategoricalPopulationDynamics.jl
-extends the same functions to its own domains, to projection nets and to Catlab's
-`FinFunction`. Because every package extends these functions rather than defining its own
-of the same name, the names can be used unqualified whichever packages are loaded.
+package. Downstream packages (such as `IntegralProjectionModels.jl`) re-export or extend
+these functions to their own domain types so the names can be used unqualified whichever
+packages are loaded.
 """
 
 """
@@ -30,10 +27,9 @@ using the midpoint rule on the given domain:
 
 where ``h`` is the bin width and ``z_i`` are the bin midpoints.
 
-Although named `left_kan_extension` for historical API compatibility, this operation is a
+Although named `left_kan_extension` for API compatibility, this operation is a
 quadrature-based discretisation (projection) from continuous nonnegative transition kernels
-to finite matrices, not a literal Left Kan extension in a ``\\mathrm{Lan}_D \\dashv D^* \\dashv \\mathrm{Ran}_D``
-adjunction with [`right_kan_extension`](@ref).
+to finite matrices, paired with [`right_kan_extension`](@ref).
 
 # Arguments
 - `kernel_fn`: a callable `(z_new, z) -> Real` giving the kernel density
@@ -42,8 +38,8 @@ adjunction with [`right_kan_extension`](@ref).
 # Returns
 - `A::Matrix{Float64}`: the discretised transition matrix
 
-Keyword options (another quadrature rule, positivity, column normalisation) are implemented
-by CategoricalPopulationDynamics.jl; see [`discretise_kernel`](@ref).
+Additional keyword options (alternative quadrature rules, positivity enforcement, column
+normalisation) can be provided by downstream packages extending [`discretise_kernel`](@ref).
 """
 function left_kan_extension(kernel_fn, domain::ContinuousDomain; options...)
     isempty(options) || return discretise_kernel(kernel_fn, domain; options...)
@@ -63,9 +59,9 @@ end
     discretise_kernel(kernel_fn, domain; options...)
 
 Extension point for [`left_kan_extension`](@ref) called with keyword options on a
-`ContinuousDomain`. The core package implements the midpoint rule only.
-CategoricalPopulationDynamics.jl adds the method that honours `rule`, `ensure_nonneg` and
-column normalisation (`normalize_columns` / deprecated `normalize_rows`). Not exported.
+`ContinuousDomain`. The core package implements the midpoint rule only; downstream packages
+may add methods supporting additional quadrature (`rule`), positivity (`ensure_nonneg`), and
+column normalisation (`normalize_columns`) options. Not exported.
 """
 function discretise_kernel(kernel_fn, domain; options...)
     throw(ArgumentError(
@@ -84,11 +80,9 @@ Each bin ``j \\in \\{1, \\dots, m\\}`` covers the half-open interval
 
 ``K_{\\mathrm{pw}}(z', z) = A_{ij} / h \\quad \\text{where } z \\in B_j,\\; z' \\in B_i``
 
-Although named `right_kan_extension` for historical API compatibility, this operation is a
+Although named `right_kan_extension` for API compatibility, this operation is a
 piecewise-constant embedding (prolongation) inverse on the midpoint grid to
-[`left_kan_extension`](@ref) (`left_kan_extension(right_kan_extension(A, dom), dom) ≈ A`),
-not a composable Right Kan extension in a ``\\mathrm{Lan}_D \\dashv D^* \\dashv \\mathrm{Ran}_D``
-adjunction.
+[`left_kan_extension`](@ref) (`left_kan_extension(right_kan_extension(A, dom), dom) ≈ A`).
 
 # Arguments
 - `A`: an `n × n` transition matrix
@@ -115,10 +109,7 @@ end
 
 Construct a block-structured matrix from a single local transition matrix and a
 coupling (dispersal) matrix. Every stratum (patch, genotype, infection state) shares
-the same local dynamics.
-
-In the categorical framework, this is a **pullback** in a slice category:
-the local demography is replicated across strata and weighted by the coupling.
+the same local dynamics, replicated across strata and weighted by the coupling:
 
 ``A_{\\mathrm{strat}}[(s_{\\mathrm{to}}, i),\\, (s_{\\mathrm{from}}, j)]
   = D[s_{\\mathrm{to}}, s_{\\mathrm{from}}] \\cdot A_{\\mathrm{local}}[i, j]``
@@ -197,16 +188,15 @@ end
 """
     compose_from_uwd(uwd, sub_kernels::Dict, domain)
 
-Evaluate a Catlab undirected wiring diagram (UWD) with concrete sub-kernels: each box is
+Evaluate an undirected wiring diagram (UWD) with concrete sub-kernels: each box is
 looked up by name in `sub_kernels`, and the composition sums their contributions on the
 mesh of `domain`.
 
-The core package only declares the function. Methods are added where Catlab is available:
-by the Catlab extension of IntegralProjectionModels.jl for a `ContinuousDomain`, and by
-CategoricalPopulationDynamics.jl for its own domains.
+The core package only declares the function; downstream packages add methods for concrete
+wiring-diagram and domain types.
 
 # Arguments
-- `uwd`: a Catlab UWD (from `@relation`)
+- `uwd`: an undirected wiring diagram
 - `sub_kernels`: a `Dict{Symbol, Function}` mapping box names to kernel functions
 - `domain`: the domain to discretise on
 

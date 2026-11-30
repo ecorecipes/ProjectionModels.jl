@@ -42,4 +42,3 @@ E = elasticity(A)
 - [IntegralProjectionModels.jl](https://github.com/ecorecipes/IntegralProjectionModels.jl) -- integral projection models (IPMs)
 - [FiniteStatePopulationDynamics.jl](https://github.com/ecorecipes/FiniteStatePopulationDynamics.jl) -- finite-state continuous-time dynamics
 - [ContinuousStatePopulationDynamics.jl](https://github.com/ecorecipes/ContinuousStatePopulationDynamics.jl) -- continuous-state continuous-time dynamics
-- [CategoricalPopulationDynamics.jl](https://github.com/ecorecipes/CategoricalPopulationDynamics.jl) -- compositional categorical modeling
