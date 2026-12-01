@@ -1,5 +1,4 @@
 @testset "Time Lag" begin
-
     @testset "TimeLagStructure" begin
         tl = TimeLagStructure(1)
         @test tl.max_lag == 1
@@ -171,5 +170,4 @@
         @test result.kernels[3] ≈ K2
         @test result.kernels[4] ≈ K3
     end
-
 end

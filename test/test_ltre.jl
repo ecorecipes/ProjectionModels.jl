@@ -80,7 +80,7 @@ using Random
         # Small times/burn_in to keep the O(n^2) sensitivity simulation fast;
         # this is checking plumbing/reproducibility, not statistical precision.
         result = stochastic_ltre([A1, A2], [A3];
-            times=400, burn_in=50, rng=Random.Xoshiro(1))
+                                 times=400, burn_in=50, rng=Random.Xoshiro(1))
         @test result isa StochasticLTREResult
         @test size(result.cont_mean) == (3, 3)
         @test size(result.cont_sd) == (3, 3)
@@ -91,9 +91,9 @@ using Random
 
         # Explicit rng makes the simulation reproducible.
         result_a = stochastic_ltre([A1, A2], [A3];
-            times=400, burn_in=50, rng=Random.Xoshiro(42))
+                                   times=400, burn_in=50, rng=Random.Xoshiro(42))
         result_b = stochastic_ltre([A1, A2], [A3];
-            times=400, burn_in=50, rng=Random.Xoshiro(42))
+                                   times=400, burn_in=50, rng=Random.Xoshiro(42))
         @test result_a.lambda_s_treatment == result_b.lambda_s_treatment
         @test result_a.lambda_s_reference == result_b.lambda_s_reference
         @test result_a.cont_mean == result_b.cont_mean

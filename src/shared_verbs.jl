@@ -51,6 +51,140 @@ problems with delay terms).
 function to_dde_problem end
 
 """
+    net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix;
+                   start = 1, method = :generation, xmax = 1000, lx_crit = 0.01)
+
+Net reproductive rate ``R_0``: expected lifetime reproductive output per individual.
+
+# Methods
+- `:generation`: computes ``R_0 = \\sum_x l_x m_x`` from the stage-to-age cohort
+  schedule starting at `start`, truncated once survivorship drops below `lx_crit`
+  or at age `xmax`.
+- `:fundamental`: exact next-generation spectral radius
+  ``R_0 = \\rho(R (I - U)^{-1})`` (Caswell 2001).
+
+Model packages extend `net_repro_rate` for their own model and kernel types.
+"""
+function net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix; start::Int=1,
+                        method::Symbol=:generation, xmax::Int=1000,
+                        lx_crit::Real=0.01)
+    n = size(matU, 1)
+    size(matU, 2) == n || throw(DimensionMismatch("matU must be square"))
+    size(matR) == (n, n) ||
+        throw(DimensionMismatch("matR $(size(matR)) must match matU ($n, $n)"))
+    1 <= start <= n || throw(ArgumentError("start ($start) must be between 1 and $n"))
+
+    if method == :generation
+        Uf = Matrix{Float64}(matU)
+        Rf = Matrix{Float64}(matR)
+        n_vec = zeros(Float64, n)
+        n_vec[start] = 1.0
+        tmp = similar(n_vec)
+        r_vec = similar(n_vec)
+        r0 = 0.0
+        # Age 0 reproduction (lx = 1.0)
+        mul!(r_vec, Rf, n_vec)
+        r0 += sum(r_vec)
+        for _ in 1:xmax
+            mul!(tmp, Uf, n_vec)
+            n_vec, tmp = tmp, n_vec
+            surv = sum(n_vec)
+            mul!(r_vec, Rf, n_vec)
+            r0 += sum(r_vec)
+            surv < lx_crit && break
+        end
+        return r0
+    elseif method == :fundamental
+        Uf = Matrix{Float64}(matU)
+        Rf = Matrix{Float64}(matR)
+        ImU = Matrix{Float64}(I, n, n) - Uf
+        F_lu = lu(ImU; check=false)
+        issuccess(F_lu) || return Inf
+        N = inv(F_lu)
+        all(isfinite, N) || return Inf
+        R0_mat = Rf * N
+        all(isfinite, R0_mat) || return NaN
+        return maximum(abs, eigvals(R0_mat))
+    else
+        throw(ArgumentError("method must be :generation or :fundamental"))
+    end
+end
+
+"""
+    period(x)
+
+Number of phases or sub-steps in one cycle of a periodic model or operator.
+
+Declared in `StructuredPopulationCore` so that `ResilienceCore.PeriodicOperator`,
+`MatrixProjectionModels.PeriodicMPM`, and `IntegralProjectionModels.PeriodicIPM`
+share a single generic.
+"""
+function period end
+
+"""
+    stoch_lambda(args...; kwargs...)
+
+Compute the long-run stochastic growth rate ``\\lambda_s = \\exp(r_s)``.
+
+Delegates directly to [`stochastic_growth_rate`](@ref), providing a uniform short
+verb across projection matrices, Markov environments, MPMs, and IPMs.
+"""
+stoch_lambda(args...; kwargs...) = stochastic_growth_rate(args...; kwargs...)
+
+"""
+    project(A::AbstractMatrix, n0::AbstractVector, n_steps::Int; normalize = false)
+    project(kernels::AbstractVector{<:AbstractMatrix}, env::MarkovEnvironment,
+            n0::AbstractVector, tspan::Int; n_reps = 1, initial_state = nothing,
+            rng = Random.default_rng())
+
+Project a structured population forward in time.
+
+- For a single projection matrix `A`, returns a `NamedTuple`
+  `(t, u, totals, lambdas)` over `0:n_steps`.
+- For a vector of matrices and a [`MarkovEnvironment`](@ref), delegates to
+  [`project_markov`](@ref).
+
+Model packages extend `project` for their own problem, model, kernel, and
+periodic types.
+"""
+function project(A::AbstractMatrix, n0::AbstractVector, n_steps::Int;
+                 normalize::Bool=false)
+    size(A, 1) == size(A, 2) || throw(DimensionMismatch("Projection matrix must be square"))
+    length(n0) == size(A, 1) ||
+        throw(DimensionMismatch("Initial state length ($(length(n0))) must match matrix size ($(size(A, 1)))"))
+    n_steps >= 0 || throw(ArgumentError("n_steps must be non-negative, got $n_steps"))
+
+    u = Vector{Vector{Float64}}(undef, n_steps + 1)
+    u[1] = Float64.(n0)
+    totals = Vector{Float64}(undef, n_steps + 1)
+    totals[1] = sum(u[1])
+    lambdas = Vector{Float64}(undef, n_steps)
+
+    for t in 1:n_steps
+        u_next = A * u[t]
+        tot = sum(u_next)
+        prev = totals[t]
+        lambdas[t] = prev > 0 ? tot / prev : 0.0
+        if normalize && tot > 0
+            u_next ./= tot
+            tot = 1.0
+        end
+        u[t + 1] = u_next
+        totals[t + 1] = tot
+    end
+
+    return (t=collect(0:n_steps), u=u, totals=totals, lambdas=lambdas)
+end
+
+function project(kernels::AbstractVector{<:AbstractMatrix}, env::MarkovEnvironment,
+                 n0::AbstractVector, tspan::Int; n_reps::Int=1,
+                 initial_state::Union{Int,Nothing}=nothing,
+                 rng::AbstractRNG=Random.default_rng())
+    return project_markov(rng, kernels, env, n0, tspan;
+                          n_reps=n_reps, initial_state=initial_state)
+end
+
+"""
     set_state!(system, name, value)
     set_state!(...)
 

@@ -4,14 +4,15 @@
 @testset "categorical operations" begin
     domain = ContinuousDomain(0.0, 10.0, 40)
     z, h = meshpoints(domain), step_size(domain)
-    kernel(y, x) = exp(-0.5 * ((y - (1.0 + 0.8x)) / 0.7)^2) / (0.7 * sqrt(2pi)) / (1 + exp(1.0 - 0.5x))
+    kernel(y, x) = exp(-0.5 * ((y - (1.0 + 0.8x)) / 0.7)^2) / (0.7 * sqrt(2pi)) /
+                   (1 + exp(1.0 - 0.5x))
 
     @testset "left and right Kan extension" begin
         A = left_kan_extension(kernel, domain)
         @test size(A) == (40, 40)
         @test A == [h * kernel(y, x) for y in z, x in z]
         # quadrature options belong to CategoricalPopulationDynamics.jl
-        @test_throws ArgumentError left_kan_extension(kernel, domain; rule = :simpson)
+        @test_throws ArgumentError left_kan_extension(kernel, domain; rule=:simpson)
         K = right_kan_extension(A, domain)
         @test K(z[7], z[3]) == A[7, 3] / h                    # constant within a pair of bins
         @test K(z[7] + 0.4h, z[3] - 0.4h) == A[7, 3] / h
@@ -53,9 +54,10 @@
         @test size(C) == (10, 10)
         # a coarse bin collects its four fine bins; a column is averaged over the fine bins it holds
         @test C[2, 3] ≈ sum(A[5:8, 9:12]) / 4
-        @test vec(sum(C; dims = 1)) ≈ [sum(A[:, (4j - 3):(4j)]) / 4 for j in 1:10]
+        @test vec(sum(C; dims=1)) ≈ [sum(A[:, (4j - 3):(4j)]) / 4 for j in 1:10]
         @test coarsen(A, fine, fine) == A
-        @test eltype(coarsen([1 0; 0 1], ContinuousDomain(0.0, 1.0, 2), ContinuousDomain(0.0, 1.0, 1))) == Float64
+        @test eltype(coarsen([1 0; 0 1], ContinuousDomain(0.0, 1.0, 2),
+                             ContinuousDomain(0.0, 1.0, 1))) == Float64
         @test_throws ArgumentError coarsen(A, fine, ContinuousDomain(0.0, 10.0, 7))
         @test_throws DimensionMismatch coarsen(A[1:10, 1:10], fine, coarse)
         @test_throws DimensionMismatch coarsen(ones(40, 41), fine, coarse)
@@ -63,7 +65,9 @@
 
     @testset "verbs declared for the model packages" begin
         # declared here, without methods, so that every model package extends the same function
-        for f in (compose_from_uwd, demographic_ensemble, to_discrete_problem, to_ode_problem, to_dde_problem)
+        for f in
+            (compose_from_uwd, demographic_ensemble, to_discrete_problem, to_ode_problem,
+             to_dde_problem)
             @test f isa Function && isempty(methods(f))
         end
         # set_state! has one method here, for the shared PopulationSystem (see test_coupled_systems.jl)

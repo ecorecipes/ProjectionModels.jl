@@ -50,16 +50,6 @@ end
 # Discrete-time integer-count update
 # ----------------------------------------------------------------------------
 
-"""
-    rand_binomial(rng, n, p)
-
-Draw a `Binomial(n, p)` integer. Uses exact sampling whenever
-`n * min(p, 1 - p) < 30` (via symmetry `p > 0.5 → n - Binomial(n, 1 - p)`,
-the exact O(np) geometric waiting-time algorithm for `n * p < 30`, and direct
-Bernoulli summation for `n ≤ 64`), and falls back to a Normal approximation
-(matching mean and variance, rounded and clamped to `[0, n]`) only when both
-`n * p ≥ 30` and `n * (1 - p) ≥ 30`.
-"""
 function _rand_binomial_small_p(rng::AbstractRNG, n::Int, p::Float64)
     μ = n * p
     if μ < 30.0
@@ -90,6 +80,16 @@ function _rand_binomial_small_p(rng::AbstractRNG, n::Int, p::Float64)
     end
 end
 
+"""
+    rand_binomial(rng, n, p)
+
+Draw a `Binomial(n, p)` integer. Uses exact sampling whenever
+`n * min(p, 1 - p) < 30` (via symmetry `p > 0.5 → n - Binomial(n, 1 - p)`,
+the exact O(np) geometric waiting-time algorithm for `n * p < 30`, and direct
+Bernoulli summation for `n ≤ 64`), and falls back to a Normal approximation
+(matching mean and variance, rounded and clamped to `[0, n]`) only when both
+`n * p ≥ 30` and `n * (1 - p) ≥ 30`.
+"""
 function rand_binomial(rng::AbstractRNG, n::Integer, p::Real)
     (n <= 0 || p <= 0) && return 0
     p >= 1 && return Int(n)
@@ -195,7 +195,8 @@ struct DemographicReaction{P}
     stoichiometry::Vector{Int}
 end
 
-function DemographicReaction(propensity, n_states::Integer, changes::Pair{<:Integer,<:Integer}...)
+function DemographicReaction(propensity, n_states::Integer,
+                             changes::Pair{<:Integer,<:Integer}...)
     s = zeros(Int, n_states)
     for (i, δ) in changes
         s[i] += δ
@@ -236,8 +237,9 @@ end
 
 Sum of all reaction propensities at state `n`.
 """
-total_propensity(sys::DemographicReactionSystem, n, p, t) =
-    sum(_propensity(rx.propensity, n, p, t) for rx in sys.reactions; init = 0.0)
+function total_propensity(sys::DemographicReactionSystem, n, p, t)
+    return sum(_propensity(rx.propensity, n, p, t) for rx in sys.reactions; init=0.0)
+end
 
 """
     apply_reaction!(n, reaction)
@@ -262,7 +264,7 @@ Propensities are assumed time-homogeneous between events; explicitly
 time-dependent rates require thinning, which this reference realizer does not do.
 """
 function gillespie(rng::AbstractRNG, sys::DemographicReactionSystem, n0, tspan;
-                   p = nothing, max_events::Int = 1_000_000)
+                   p=nothing, max_events::Int=1_000_000)
     t = float(tspan[1])
     tend = float(tspan[2])
     n = collect(Int, n0)
@@ -315,7 +317,7 @@ chain when off-diagonal flows are genuine movements. For models where
 off-diagonal entries are fecundity (a parent persists while producing
 offspring), build the reactions explicitly so the stoichiometry is right.
 """
-function generator_reactions(G::AbstractMatrix; source = nothing)
+function generator_reactions(G::AbstractMatrix; source=nothing)
     n = size(G, 1)
     size(G, 2) == n || throw(DimensionMismatch("generator must be square; got $(size(G))"))
     reactions = DemographicReaction[]
@@ -323,10 +325,10 @@ function generator_reactions(G::AbstractMatrix; source = nothing)
         i == j && continue
         r = G[j, i]
         if r > 0
-            push!(reactions, DemographicReaction(_linear_propensity(r, i), n, i => -1, j => +1))
+            push!(reactions,
+                  DemographicReaction(_linear_propensity(r, i), n, i => -1, j => +1))
         elseif r < 0
-            throw(ArgumentError(
-                "off-diagonal generator entry G[$j,$i] = $r is negative; not a valid rate"))
+            throw(ArgumentError("off-diagonal generator entry G[$j,$i] = $r is negative; not a valid rate"))
         end
     end
     for i in 1:n
@@ -339,8 +341,8 @@ function generator_reactions(G::AbstractMatrix; source = nothing)
     end
     if source !== nothing
         src = collect(source)
-        length(src) == n || throw(DimensionMismatch(
-            "source length $(length(src)) does not match generator size $n"))
+        length(src) == n ||
+            throw(DimensionMismatch("source length $(length(src)) does not match generator size $n"))
         for i in 1:n
             si = src[i]
             if si > 0

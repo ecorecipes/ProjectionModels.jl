@@ -17,20 +17,18 @@
     views[:juvenile][1] = 9.0
     @test state[1] == 9.0
 
-    recombined = combine_state(layout, Dict(
-        :juvenile => [9.0, 2.0, 3.0],
-        :adult => [10.0, 11.0],
-        :seedbank => [100.0],
-    ))
+    recombined = combine_state(layout,
+                               Dict(:juvenile => [9.0, 2.0, 3.0],
+                                    :adult => [10.0, 11.0],
+                                    :seedbank => [100.0]))
     @test recombined == state
 
     @test_throws DimensionMismatch StateBlockLayout([:a, :b], [2])
     @test_throws ArgumentError StateBlockLayout(:a => 2, :a => 1)
     @test_throws ArgumentError StateBlockLayout(:a => 0)
     @test_throws DimensionMismatch split_state([1.0, 2.0], layout)
-    @test_throws DimensionMismatch combine_state(layout, Dict(
-        :juvenile => [1.0, 2.0],
-        :adult => [3.0, 4.0],
-        :seedbank => [5.0],
-    ))
+    @test_throws DimensionMismatch combine_state(layout,
+                                                 Dict(:juvenile => [1.0, 2.0],
+                                                      :adult => [3.0, 4.0],
+                                                      :seedbank => [5.0]))
 end

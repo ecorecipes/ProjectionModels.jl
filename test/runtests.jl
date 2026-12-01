@@ -3,7 +3,6 @@ using StructuredPopulationCore
 using LinearAlgebra
 
 @testset "StructuredPopulationCore" begin
-
     @testset "Types" begin
         @test DensityIndependent() isa AbstractDensityDependence
         @test DensityDependent() isa AbstractDensityDependence
@@ -52,8 +51,8 @@ using LinearAlgebra
         # non-converged, arbitrary result.
         s1, s2, F = 0.6, 0.5, 4.0
         Aperiodic = [0.0 0.0 F;
-                     s1  0.0 0.0;
-                     0.0 s2  0.0]
+                     s1 0.0 0.0;
+                     0.0 s2 0.0]
         @test is_primitive(Aperiodic) == false
 
         λ_known = cbrt(s1 * s2 * F)
@@ -141,5 +140,5 @@ using LinearAlgebra
     include("test_individual_samplers.jl")
     include("test_coupled_systems.jl")
     include("test_coupled_stepping.jl")
-
+    include("test_b5_features.jl")
 end

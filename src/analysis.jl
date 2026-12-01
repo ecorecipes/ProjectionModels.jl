@@ -68,7 +68,7 @@ Measures rate of convergence to stable distribution.
 """
 function damping_ratio(A::AbstractMatrix)
     F = eigen(A)
-    vals = sort(abs.(F.values), rev=true)
+    vals = sort(abs.(F.values); rev=true)
     length(vals) < 2 && return Inf
     abs(vals[2]) < eps(Float64) && return Inf
     return vals[1] / vals[2]
@@ -90,7 +90,7 @@ function lambda(sol::AbstractProjectionSolution; burn_in_frac=0.1)
         burn_in = round(Int, length(sol.lambdas) * burn_in_frac)
         return stochastic_growth_rate(sol; burn_in=burn_in)
     end
-    error("No lambda available. Run with DirectIteration or EigenAnalysis.")
+    return error("No lambda available. Run with DirectIteration or EigenAnalysis.")
 end
 
 """
@@ -120,7 +120,7 @@ function reproductive_value(sol::AbstractProjectionSolution)
     if K isa AbstractMatrix
         return reproductive_value(K)
     end
-    error("Reproductive value requires eigenanalysis or a single kernel matrix.")
+    return error("Reproductive value requires eigenanalysis or a single kernel matrix.")
 end
 
 """
@@ -181,5 +181,5 @@ function _get_single_kernel(sol::AbstractProjectionSolution)
     elseif K isa AbstractVector && !isempty(K)
         return mean(K)
     end
-    error("No kernel matrix available.")
+    return error("No kernel matrix available.")
 end

@@ -56,8 +56,9 @@ Sample the next trait of a survivor growing from `z` (a draw from `g(·|z)`).
 Generic fallback samples the density `x -> growth(x, z)` on `domain`; backends
 override for parametric growth types.
 """
-sample_growth(rng::AbstractRNG, growth, z, domain::ContinuousDomain) =
-    sample_from_density(rng, x -> growth(x, z), domain)
+function sample_growth(rng::AbstractRNG, growth, z, domain::ContinuousDomain)
+    return sample_from_density(rng, x -> growth(x, z), domain)
+end
 
 """
     expected_offspring(fecundity, z, domain) -> Real
@@ -80,8 +81,9 @@ end
 
 Number of offspring from an individual of trait `z`: `Poisson(expected_offspring)`.
 """
-offspring_count(rng::AbstractRNG, fecundity, z, domain::ContinuousDomain) =
-    rand_poisson(rng, expected_offspring(fecundity, z, domain))
+function offspring_count(rng::AbstractRNG, fecundity, z, domain::ContinuousDomain)
+    return rand_poisson(rng, expected_offspring(fecundity, z, domain))
+end
 
 """
     sample_recruit(rng, fecundity, z, domain) -> trait
@@ -90,5 +92,6 @@ Sample the trait of a new recruit from a parent of trait `z`. Generic fallback
 samples from `x -> fecundity(x, z)` (the offspring-trait marginal) on `domain`;
 backends override for parametric fecundity types.
 """
-sample_recruit(rng::AbstractRNG, fecundity, z, domain::ContinuousDomain) =
-    sample_from_density(rng, x -> fecundity(x, z), domain)
+function sample_recruit(rng::AbstractRNG, fecundity, z, domain::ContinuousDomain)
+    return sample_from_density(rng, x -> fecundity(x, z), domain)
+end

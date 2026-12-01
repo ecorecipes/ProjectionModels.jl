@@ -116,7 +116,8 @@ using Statistics
     @testset "gillespie: pure death decays as N0 exp(-d t)" begin
         d = 0.5
         sys = DemographicReactionSystem(1,
-            [DemographicReaction((n, p, t) -> d * n[1], 1, 1 => -1)])
+                                        [DemographicReaction((n, p, t) -> d * n[1], 1,
+                                                             1 => -1)])
         tend = 2.0
         finals = [gillespie(rng, sys, [200], (0.0, tend))[2][end][1] for _ in 1:2000]
         @test isapprox(mean(finals), 200 * exp(-d * tend); rtol=0.05)
@@ -126,7 +127,8 @@ using Statistics
     @testset "gillespie: pure birth (Yule) grows as N0 exp(b t)" begin
         b = 0.3
         sys = DemographicReactionSystem(1,
-            [DemographicReaction((n, p, t) -> b * n[1], 1, 1 => +1)])
+                                        [DemographicReaction((n, p, t) -> b * n[1], 1,
+                                                             1 => +1)])
         tend = 2.0
         finals = [gillespie(rng, sys, [10], (0.0, tend))[2][end][1] for _ in 1:2000]
         @test isapprox(mean(finals), 10 * exp(b * tend); rtol=0.06)
@@ -148,9 +150,11 @@ using Statistics
         src = [1.0, 0.0]
         sys = generator_reactions(G; source=src)
         u = [10.0, 5.0]
-        du = zeros(2); cle_drift!(du, sys, u, nothing, 0.0)
+        du = zeros(2)
+        cle_drift!(du, sys, u, nothing, 0.0)
         @test isapprox(du, G * u .+ src; atol=1e-10)    # drift = deterministic RHS
-        M = zeros(2, num_reactions(sys)); cle_noise!(M, sys, u, nothing, 0.0)
+        M = zeros(2, num_reactions(sys))
+        cle_noise!(M, sys, u, nothing, 0.0)
         D = M * M'
         @test isapprox(D, D'; atol=1e-12)               # symmetric demographic diffusion
         @test all(diag(D) .>= 0)

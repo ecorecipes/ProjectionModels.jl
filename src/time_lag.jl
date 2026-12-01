@@ -31,11 +31,13 @@ struct TimeLagStructure
 
     function TimeLagStructure(max_lag::Int)
         max_lag > 0 || throw(ArgumentError("max_lag must be positive, got $max_lag"))
-        new(max_lag)
+        return new(max_lag)
     end
 end
 
-Base.show(io::IO, tl::TimeLagStructure) = print(io, "TimeLagStructure(max_lag=$(tl.max_lag))")
+function Base.show(io::IO, tl::TimeLagStructure)
+    return print(io, "TimeLagStructure(max_lag=$(tl.max_lag))")
+end
 
 """
     expand_lag_matrix(lag_kernels::AbstractVector{<:AbstractMatrix}, lag_structure::TimeLagStructure)
@@ -53,7 +55,7 @@ The augmented block matrix with kernel matrices in the top row and identity
 matrices on the sub-diagonal.
 """
 function expand_lag_matrix(lag_kernels::AbstractVector{<:AbstractMatrix},
-        lag_structure::TimeLagStructure)
+                           lag_structure::TimeLagStructure)
     L = lag_structure.max_lag
     length(lag_kernels) == L + 1 ||
         throw(ArgumentError("Expected $(L + 1) lag kernels, got $(length(lag_kernels))"))
@@ -95,7 +97,7 @@ Convenience for the common single-lag case (L=1):
 Returns the `2m × 2m` augmented matrix `[[P, F], [I, 0]]`.
 """
 function expand_lag_matrix(P::AbstractMatrix, F::AbstractMatrix)
-    expand_lag_matrix([P, F], TimeLagStructure(1))
+    return expand_lag_matrix([P, F], TimeLagStructure(1))
 end
 
 """
@@ -107,7 +109,8 @@ Extract the component matrices from an augmented block matrix.
 A named tuple `(kernels=Vector{Matrix}, m=Int, lag_structure=TimeLagStructure)`
 where `kernels[k+1]` is the matrix acting on `n(t-k)`.
 """
-function extract_lag_components(K_aug::AbstractMatrix, m::Int, lag_structure::TimeLagStructure)
+function extract_lag_components(K_aug::AbstractMatrix, m::Int,
+                                lag_structure::TimeLagStructure)
     L = lag_structure.max_lag
     n_total = (L + 1) * m
     size(K_aug) == (n_total, n_total) ||
@@ -193,7 +196,7 @@ the fundamental matrix.
 and `lag_kernels[2:end]` as fecundity kernels at each lag.
 """
 function net_repro_rate_lagged(lag_kernels::AbstractVector{<:AbstractMatrix},
-        lag_structure::TimeLagStructure)
+                               lag_structure::TimeLagStructure)
     L = lag_structure.max_lag
     length(lag_kernels) == L + 1 ||
         throw(ArgumentError("Expected $(L + 1) lag kernels, got $(length(lag_kernels))"))

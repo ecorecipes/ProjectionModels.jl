@@ -24,6 +24,7 @@ AbstractStochasticity
 Deterministic
 StochasticKernelResampled
 StochasticParameterResampled
+Demographic
 ```
 
 ## State and time semantics

@@ -14,10 +14,19 @@ A state domain describes how the trait or stage axis is discretised.
 AbstractStateDomain
 ContinuousDomain
 DiscreteDomain
+ProductDomain
 meshpoints
+axis_meshpoints
+meshweights
 bounds
 step_size
+cell_measure
 n_states
+nstates
+linear_to_cartesian
+cartesian_to_linear
+reshape_state
+marginal
 ```
 
 ## Block layouts for multi-state systems

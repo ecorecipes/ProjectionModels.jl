@@ -62,8 +62,8 @@ end
 function apply_substep!(step::CustomSubstep, sys::PopulationSystem, day::Int, p)
     result = step.apply_fn(sys, day, p)
     result === nothing && return NamedTuple()
-    result isa NamedTuple || throw(ArgumentError(
-        "custom substeps must return a NamedTuple or nothing, got $(typeof(result))"))
+    result isa NamedTuple ||
+        throw(ArgumentError("custom substeps must return a NamedTuple or nothing, got $(typeof(result))"))
     return deepcopy(result)
 end
 
@@ -87,12 +87,13 @@ struct StageFlux{T<:Real}
     function StageFlux{T}(component::Symbol, stage::Int, amount::T) where {T<:Real}
         stage >= 1 || throw(ArgumentError("stage must be >= 1"))
         isfinite(amount) || throw(ArgumentError("amount must be finite"))
-        new{T}(component, stage, amount)
+        return new{T}(component, stage, amount)
     end
 end
 
-StageFlux(component::Symbol, stage::Int, amount::Real) =
-    StageFlux{typeof(float(amount))}(component, stage, float(amount))
+function StageFlux(component::Symbol, stage::Int, amount::Real)
+    return StageFlux{typeof(float(amount))}(component, stage, float(amount))
+end
 
 """
     StageTransfer(source, source_stage, target, target_stage, amount)
@@ -107,32 +108,35 @@ struct StageTransfer{T<:Real}
     amount::T
 
     function StageTransfer{T}(source::Symbol, source_stage::Int,
-            target::Symbol, target_stage::Int, amount::T) where {T<:Real}
+                              target::Symbol, target_stage::Int, amount::T) where {T<:Real}
         source_stage >= 1 || throw(ArgumentError("source_stage must be >= 1"))
         target_stage >= 1 || throw(ArgumentError("target_stage must be >= 1"))
         isfinite(amount) || throw(ArgumentError("amount must be finite"))
         amount >= zero(T) || throw(ArgumentError("transfer amount must be nonnegative"))
-        new{T}(source, source_stage, target, target_stage, amount)
+        return new{T}(source, source_stage, target, target_stage, amount)
     end
 end
 
-StageTransfer(source::Symbol, source_stage::Int, target::Symbol, target_stage::Int, amount::Real) =
-    StageTransfer{typeof(float(amount))}(source, source_stage, target, target_stage, float(amount))
+function StageTransfer(source::Symbol, source_stage::Int, target::Symbol, target_stage::Int,
+                       amount::Real)
+    return StageTransfer{typeof(float(amount))}(source, source_stage, target, target_stage,
+                                                float(amount))
+end
 
 """
     RuleEffect(; fluxes = StageFlux[], transfers = StageTransfer[], metrics = NamedTuple())
 
 Normalized output of a transition rule.
 """
-struct RuleEffect{T<:Real, M<:NamedTuple}
+struct RuleEffect{T<:Real,M<:NamedTuple}
     fluxes::Vector{StageFlux{T}}
     transfers::Vector{StageTransfer{T}}
     metrics::M
 end
 
-function RuleEffect(; fluxes::AbstractVector = StageFlux[],
-        transfers::AbstractVector = StageTransfer[],
-        metrics = NamedTuple())
+function RuleEffect(; fluxes::AbstractVector=StageFlux[],
+                    transfers::AbstractVector=StageTransfer[],
+                    metrics=NamedTuple())
     metrics isa NamedTuple || throw(ArgumentError("metrics must be a NamedTuple"))
 
     amount_types = Type[]
@@ -141,42 +145,48 @@ function RuleEffect(; fluxes::AbstractVector = StageFlux[],
         push!(amount_types, typeof(flux.amount))
     end
     for transfer in transfers
-        transfer isa StageTransfer || throw(ArgumentError("transfers must contain StageTransfer values"))
+        transfer isa StageTransfer ||
+            throw(ArgumentError("transfers must contain StageTransfer values"))
         push!(amount_types, typeof(transfer.amount))
     end
 
     T = isempty(amount_types) ? Float64 : promote_type(amount_types...)
-    flux_vec = StageFlux{T}[StageFlux(flux.component, flux.stage, T(flux.amount)) for flux in fluxes]
+    flux_vec = StageFlux{T}[StageFlux(flux.component, flux.stage, T(flux.amount))
+                            for flux in fluxes]
     transfer_vec = StageTransfer{T}[StageTransfer(transfer.source, transfer.source_stage,
-        transfer.target, transfer.target_stage, T(transfer.amount)) for transfer in transfers]
-    return RuleEffect{T, typeof(metrics)}(flux_vec, transfer_vec, metrics)
+                                                  transfer.target, transfer.target_stage,
+                                                  T(transfer.amount))
+                                    for transfer in transfers]
+    return RuleEffect{T,typeof(metrics)}(flux_vec, transfer_vec, metrics)
 end
 
 function _normalize_rule_effect(result)
     result === nothing && return RuleEffect()
     result isa RuleEffect && return result
-    result isa StageFlux && return RuleEffect(fluxes = [result])
-    result isa StageTransfer && return RuleEffect(transfers = [result])
+    result isa StageFlux && return RuleEffect(; fluxes=[result])
+    result isa StageTransfer && return RuleEffect(; transfers=[result])
 
     if result isa AbstractVector
-        all(x -> x isa StageFlux, result) && return RuleEffect(fluxes = result)
-        all(x -> x isa StageTransfer, result) && return RuleEffect(transfers = result)
+        all(x -> x isa StageFlux, result) && return RuleEffect(; fluxes=result)
+        all(x -> x isa StageTransfer, result) && return RuleEffect(; transfers=result)
         throw(ArgumentError("vectors returned by rules must contain only StageFlux or only StageTransfer values"))
     end
 
     if result isa NamedTuple
         names = propertynames(result)
         if any(name -> name in (:fluxes, :transfers, :metrics), names)
-            fluxes = hasproperty(result, :fluxes) ? getproperty(result, :fluxes) : StageFlux[]
-            transfers = hasproperty(result, :transfers) ? getproperty(result, :transfers) : StageTransfer[]
-            metrics = hasproperty(result, :metrics) ? getproperty(result, :metrics) : NamedTuple()
-            return RuleEffect(; fluxes = fluxes, transfers = transfers, metrics = metrics)
+            fluxes = hasproperty(result, :fluxes) ? getproperty(result, :fluxes) :
+                     StageFlux[]
+            transfers = hasproperty(result, :transfers) ? getproperty(result, :transfers) :
+                        StageTransfer[]
+            metrics = hasproperty(result, :metrics) ? getproperty(result, :metrics) :
+                      NamedTuple()
+            return RuleEffect(; fluxes=fluxes, transfers=transfers, metrics=metrics)
         end
-        return RuleEffect(metrics = result)
+        return RuleEffect(; metrics=result)
     end
 
-    throw(ArgumentError(
-        "rule outputs must be RuleEffect, StageFlux, StageTransfer, vectors of them, or NamedTuples"))
+    return throw(ArgumentError("rule outputs must be RuleEffect, StageFlux, StageTransfer, vectors of them, or NamedTuples"))
 end
 
 """
@@ -203,18 +213,18 @@ function apply_rule(rule::TransferRule, sys::PopulationSystem, day::Int, p)
     frac = rule.fraction_fn(sys, day, p)
     _validate_fraction("transfer fraction", frac)
     amount = comp.population[rule.source_stage] * frac
-    return RuleEffect(
-        transfers = [StageTransfer(rule.source, rule.source_stage, rule.target, rule.target_stage, amount)],
-        metrics = (transferred = amount,))
+    return RuleEffect(;
+                      transfers=[StageTransfer(rule.source, rule.source_stage, rule.target,
+                                               rule.target_stage, amount)],
+                      metrics=(transferred=amount,))
 end
 
 function apply_rule(rule::ReproductionRule, sys::PopulationSystem, day::Int, p)
     _validate_stage(sys[rule.target], rule.stage)
     offspring = rule.reproduction_fn(sys, day, p)
     _validate_nonnegative("offspring", offspring)
-    return RuleEffect(
-        fluxes = [StageFlux(rule.target, rule.stage, offspring)],
-        metrics = (offspring = offspring,))
+    return RuleEffect(; fluxes=[StageFlux(rule.target, rule.stage, offspring)],
+                      metrics=(offspring=offspring,))
 end
 
 function apply_rule(rule::MortalityRule, sys::PopulationSystem, day::Int, p)
@@ -229,16 +239,18 @@ function apply_rule(rule::MortalityRule, sys::PopulationSystem, day::Int, p)
         end
     else
         _validate_stage(comp, rule.stage)
-        push!(fluxes, StageFlux(rule.target, rule.stage, -comp.population[rule.stage] * frac))
+        push!(fluxes,
+              StageFlux(rule.target, rule.stage, -comp.population[rule.stage] * frac))
     end
 
     removed = -sum(flux.amount for flux in fluxes)
-    return RuleEffect(fluxes = fluxes, metrics = (removed = removed, mortality = frac))
+    return RuleEffect(; fluxes=fluxes, metrics=(removed=removed, mortality=frac))
 end
 
 # `apply_fn(system, day, p)` must return one of the accepted `RuleEffect`-compatible outputs.
-apply_rule(rule::CustomRule, sys::PopulationSystem, day::Int, p) =
-    _normalize_rule_effect(rule.apply_fn(sys, day, p))
+function apply_rule(rule::CustomRule, sys::PopulationSystem, day::Int, p)
+    return _normalize_rule_effect(rule.apply_fn(sys, day, p))
+end
 
 """
     CustomEvent(name, apply_fn)
@@ -253,7 +265,8 @@ end
 
 function apply_event!(ev::CustomEvent, sys::PopulationSystem, day::Int, p)
     result = ev.apply_fn(sys, day, p)
-    result isa Bool || throw(ArgumentError("custom events must return Bool, got $(typeof(result))"))
+    result isa Bool ||
+        throw(ArgumentError("custom events must return Bool, got $(typeof(result))"))
     return result
 end
 
@@ -265,26 +278,26 @@ _event_name(event::AbstractScheduledEvent) = getfield(event, :name)
 # ---------------------------------------------------------------------------
 
 function _copy_component(comp::PopulationComponent)
-    PopulationComponent(comp.model, copy(comp.population);
-        stage_names = comp.stage_names,
-        species = comp.species,
-        type = comp.type,
-        patch = comp.patch)
+    return PopulationComponent(comp.model, copy(comp.population);
+                               stage_names=comp.stage_names,
+                               species=comp.species,
+                               type=comp.type,
+                               patch=comp.patch)
 end
 
 function _copy_system(sys::PopulationSystem)
-    return PopulationSystem(
-        (name => _copy_component(sys[name]) for name in sys.order)...;
-        state = deepcopy(sys.state))
+    return PopulationSystem((name => _copy_component(sys[name]) for name in sys.order)...;
+                            state=deepcopy(sys.state))
 end
 
 # A coupled problem steps each component as an operator applied to a stage vector, so every
 # component must carry its numbers in one. `problem` names the problem type in the error.
-function _require_vector_carriers(sys::PopulationSystem, problem::AbstractString = "CoupledMPMProblem")
+function _require_vector_carriers(sys::PopulationSystem,
+                                  problem::AbstractString="CoupledMPMProblem")
     for (name, comp) in pairs(sys)
-        comp.population isa AbstractVector{<:Real} || throw(ArgumentError(
-            "component :$name carries its population in a $(typeof(comp.population)); " *
-            "$problem needs a stage vector"))
+        comp.population isa AbstractVector{<:Real} ||
+            throw(ArgumentError("component :$name carries its population in a $(typeof(comp.population)); " *
+                                "$problem needs a stage vector"))
     end
     return nothing
 end
@@ -304,16 +317,20 @@ end
 # ---------------------------------------------------------------------------
 
 function _snapshot(sys::PopulationSystem{T}) where {T}
-    return Dict{Symbol, Vector{T}}(name => copy(sys[name].population) for name in sys.order)
+    return Dict{Symbol,Vector{T}}(name => copy(sys[name].population) for name in sys.order)
 end
 
-function _apply_rule_effects!(sys::PopulationSystem{T}, effects::AbstractVector{<:RuleEffect}) where {T}
-    deltas = Dict{Symbol, Vector{T}}(name => zeros(T, length(sys[name].population)) for name in sys.order)
+function _apply_rule_effects!(sys::PopulationSystem{T},
+                              effects::AbstractVector{<:RuleEffect}) where {T}
+    deltas = Dict{Symbol,Vector{T}}(name => zeros(T, length(sys[name].population))
+                                    for name in sys.order)
 
     for effect in effects
         for transfer in effect.transfers
-            haskey(sys, transfer.source) || throw(ArgumentError("unknown transfer source :$(transfer.source)"))
-            haskey(sys, transfer.target) || throw(ArgumentError("unknown transfer target :$(transfer.target)"))
+            haskey(sys, transfer.source) ||
+                throw(ArgumentError("unknown transfer source :$(transfer.source)"))
+            haskey(sys, transfer.target) ||
+                throw(ArgumentError("unknown transfer target :$(transfer.target)"))
             _validate_stage(sys[transfer.source], transfer.source_stage)
             _validate_stage(sys[transfer.target], transfer.target_stage)
             amount = T(transfer.amount)
@@ -322,7 +339,8 @@ function _apply_rule_effects!(sys::PopulationSystem{T}, effects::AbstractVector{
         end
 
         for flux in effect.fluxes
-            haskey(sys, flux.component) || throw(ArgumentError("unknown flux component :$(flux.component)"))
+            haskey(sys, flux.component) ||
+                throw(ArgumentError("unknown flux component :$(flux.component)"))
             _validate_stage(sys[flux.component], flux.stage)
             deltas[flux.component][flux.stage] += T(flux.amount)
         end
@@ -330,8 +348,8 @@ function _apply_rule_effects!(sys::PopulationSystem{T}, effects::AbstractVector{
 
     for name in sys.order
         new_population = sys[name].population .+ deltas[name]
-        any(value -> value < zero(T), new_population) && throw(ArgumentError(
-            "rule effects would make component :$name negative"))
+        any(value -> value < zero(T), new_population) &&
+            throw(ArgumentError("rule effects would make component :$name negative"))
     end
 
     for name in sys.order
@@ -352,7 +370,10 @@ function _normalize_components!(sys::PopulationSystem)
 end
 
 # The default stepping of a component: its operator times its stage vector.
-_project_population(name::Symbol, A, n::AbstractVector, sys::PopulationSystem, day::Int, p) = Vector(A * n)
+function _project_population(name::Symbol, A, n::AbstractVector, sys::PopulationSystem,
+                             day::Int, p)
+    return Vector(A * n)
+end
 
 """
     advance_coupled!(step_matrix, system, day, p, events, substeps, rules;
@@ -377,12 +398,13 @@ effects)`. In order:
 `step_matrix` is supplied by the solving package; `step_population` and `saved_matrix` let
 it step a component by other means than a product (a demographic draw, say).
 """
-function advance_coupled!(step_matrix, sys::PopulationSystem, day::Int, p, events, substeps, rules;
-        normalize::Bool = false,
-        event_log = nothing,
-        save_matrices::Bool = true,
-        step_population = _project_population,
-        saved_matrix = Matrix)
+function advance_coupled!(step_matrix, sys::PopulationSystem, day::Int, p, events, substeps,
+                          rules;
+                          normalize::Bool=false,
+                          event_log=nothing,
+                          save_matrices::Bool=true,
+                          step_population=_project_population,
+                          saved_matrix=Matrix)
     for event in events
         fired = apply_event!(event, sys, day, p)
         if fired && event_log !== nothing
@@ -393,14 +415,14 @@ function advance_coupled!(step_matrix, sys::PopulationSystem, day::Int, p, event
     substep_metrics = NamedTuple[]
     for substep in substeps
         metrics = apply_substep!(substep, sys, day, p)
-        metrics isa NamedTuple || throw(ArgumentError(
-            "substeps must return NamedTuple metrics, got $(typeof(metrics))"))
+        metrics isa NamedTuple ||
+            throw(ArgumentError("substeps must return NamedTuple metrics, got $(typeof(metrics))"))
         push!(substep_metrics, deepcopy(metrics))
     end
 
     current = _snapshot(sys)
-    matrices = Dict{Symbol, Any}()
-    stepped = Dict{Symbol, Any}()
+    matrices = Dict{Symbol,Any}()
+    stepped = Dict{Symbol,Any}()
 
     for name in sys.order
         comp = sys[name]
@@ -431,55 +453,63 @@ the matrix of each step, or an empty vector without `save_matrices`), `component
 `substep_log`, `observables`, `event_log`, `rule_log` and `retcode`. Observables are
 called as `fn(system, t, p)` at every time point.
 """
-function solve_coupled(step_matrix, system::PopulationSystem, tspan::Tuple{Int, Int}, p,
-        substeps, rules, events, observables, normalize::Bool;
-        save_matrices::Bool = true,
-        step_population = _project_population,
-        saved_matrix = Matrix)
+function solve_coupled(step_matrix, system::PopulationSystem, tspan::Tuple{Int,Int}, p,
+                       substeps, rules, events, observables, normalize::Bool;
+                       save_matrices::Bool=true,
+                       step_population=_project_population,
+                       saved_matrix=Matrix)
     sys = _copy_system(system)
     t0, tf = tspan
     n_steps = tf - t0
     ts = collect(t0:tf)
 
-    snapshots = Vector{Dict{Symbol, Vector{eltype(first(values(sys.components)).population)}}}(undef, n_steps + 1)
+    snapshots = Vector{Dict{Symbol,
+                            Vector{eltype(first(values(sys.components)).population)}}}(undef,
+                                                                                       n_steps +
+                                                                                       1)
     snapshots[1] = _snapshot(sys)
 
-    component_totals_store = Dict{Symbol, Vector{eltype(first(values(sys.components)).population)}}(
-        name => Vector{eltype(first(values(sys.components)).population)}(undef, n_steps + 1)
-        for name in sys.order)
+    component_totals_store = Dict{Symbol,
+                                  Vector{eltype(first(values(sys.components)).population)}}(name =>
+                                                                                                Vector{eltype(first(values(sys.components)).population)}(undef,
+                                                                                                                                                         n_steps +
+                                                                                                                                                         1)
+                                                                                            for name in
+                                                                                                sys.order)
     for name in sys.order
         component_totals_store[name][1] = sum(sys[name].population)
     end
 
-    observable_store = Dict{Symbol, Vector{Any}}(
-        obs.name => Vector{Any}(undef, n_steps + 1) for obs in observables)
+    observable_store = Dict{Symbol,Vector{Any}}(obs.name => Vector{Any}(undef, n_steps + 1)
+                                                for obs in observables)
     for obs in observables
         observable_store[obs.name][1] = obs.fn(sys, t0, p)
     end
 
-    component_matrices = Dict{Symbol, Vector{Any}}(
-        name => Vector{Any}(undef, save_matrices ? n_steps : 0) for name in sys.order)
-    substep_log = Dict{Symbol, Vector{Any}}(
-        _substep_name(substep) => Vector{Any}(undef, n_steps) for substep in substeps)
-    rule_log = Dict{Symbol, Vector{Any}}(
-        _rule_name(rule) => Vector{Any}(undef, n_steps) for rule in rules)
-    event_log = Tuple{Int, Symbol}[]
+    component_matrices = Dict{Symbol,Vector{Any}}(name => Vector{Any}(undef,
+                                                                      save_matrices ? n_steps : 0)
+                                                  for name in sys.order)
+    substep_log = Dict{Symbol,Vector{Any}}(_substep_name(substep) =>
+                                               Vector{Any}(undef, n_steps)
+                                           for substep in substeps)
+    rule_log = Dict{Symbol,Vector{Any}}(_rule_name(rule) => Vector{Any}(undef, n_steps)
+                                        for rule in rules)
+    event_log = Tuple{Int,Symbol}[]
 
     for step in 1:n_steps
         day = t0 + step - 1
-        matrices, substep_metrics, effects = advance_coupled!(
-            step_matrix,
-            sys,
-            day,
-            p,
-            events,
-            substeps,
-            rules;
-            normalize = normalize,
-            event_log = event_log,
-            save_matrices = save_matrices,
-            step_population = step_population,
-            saved_matrix = saved_matrix)
+        matrices, substep_metrics, effects = advance_coupled!(step_matrix,
+                                                              sys,
+                                                              day,
+                                                              p,
+                                                              events,
+                                                              substeps,
+                                                              rules;
+                                                              normalize=normalize,
+                                                              event_log=event_log,
+                                                              save_matrices=save_matrices,
+                                                              step_population=step_population,
+                                                              saved_matrix=saved_matrix)
 
         for name in sys.order
             save_matrices && (component_matrices[name][step] = matrices[name])
@@ -500,14 +530,14 @@ function solve_coupled(step_matrix, system::PopulationSystem, tspan::Tuple{Int, 
         end
     end
 
-    return (t = ts,
-            u = snapshots,
-            component_names = copy(sys.order),
-            component_matrices = component_matrices,
-            component_totals = component_totals_store,
-            substep_log = substep_log,
-            observables = observable_store,
-            event_log = event_log,
-            rule_log = rule_log,
-            retcode = :Success)
+    return (t=ts,
+            u=snapshots,
+            component_names=copy(sys.order),
+            component_matrices=component_matrices,
+            component_totals=component_totals_store,
+            substep_log=substep_log,
+            observables=observable_store,
+            event_log=event_log,
+            rule_log=rule_log,
+            retcode=:Success)
 end

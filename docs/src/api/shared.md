@@ -29,6 +29,10 @@ demographic_ensemble
 to_discrete_problem
 to_ode_problem
 to_dde_problem
+net_repro_rate
+period
+project
+stoch_lambda
 StructuredPopulationCore.set_state!
 ```
 

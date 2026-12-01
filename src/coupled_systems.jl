@@ -54,9 +54,10 @@ abstract type AbstractScheduledEvent end
 # Validation helpers
 # ---------------------------------------------------------------------------
 
-_validate_fraction(label::AbstractString, value::Real) =
-    (isfinite(value) && 0 <= value <= 1) ||
-    throw(ArgumentError("$label must be finite and lie in [0, 1], got $value"))
+function _validate_fraction(label::AbstractString, value::Real)
+    return (isfinite(value) && 0 <= value <= 1) ||
+           throw(ArgumentError("$label must be finite and lie in [0, 1], got $value"))
+end
 
 function _validate_nonnegative(label::AbstractString, value::Real)
     isfinite(value) || throw(ArgumentError("$label must be finite, got $value"))
@@ -65,8 +66,8 @@ function _validate_nonnegative(label::AbstractString, value::Real)
 end
 
 function _validate_stage(population::AbstractVector, stage::Int)
-    1 <= stage <= length(population) || throw(BoundsError(
-        "stage $stage out of range for component with $(length(population)) stages"))
+    return 1 <= stage <= length(population) ||
+           throw(BoundsError("stage $stage out of range for component with $(length(population)) stages"))
 end
 
 default_stage_names(n::Int) = [Symbol("stage_$i") for i in 1:n]
@@ -106,8 +107,7 @@ Wrap `x` as a [`PopulationComponent`](@ref). `PopulationSystem` calls it for val
 are not already components. A package with its own population carrier adds a method; the
 fallback throws an `ArgumentError`.
 """
-as_component(x) = throw(ArgumentError(
-    "expected a PopulationComponent, got $(typeof(x))"))
+as_component(x) = throw(ArgumentError("expected a PopulationComponent, got $(typeof(x))"))
 
 """
     component_stage_names(model, n)
@@ -119,8 +119,8 @@ type that has names of its own.
 component_stage_names(model, n::Int) = default_stage_names(n)
 
 function component_stage_names(model::AbstractMatrix, n::Int)
-    size(model) == (n, n) || throw(DimensionMismatch(
-        "model has size $(size(model)); expected ($n, $n)"))
+    size(model) == (n, n) ||
+        throw(DimensionMismatch("model has size $(size(model)); expected ($n, $n)"))
     return default_stage_names(n)
 end
 
@@ -133,8 +133,8 @@ Check that `model` fits a vector-carried component with `n` stages, throwing a
 validate_component_model(model, n::Int) = nothing
 
 function validate_component_model(model::AbstractMatrix, n::Int)
-    size(model) == (n, n) || throw(DimensionMismatch(
-        "model has size $(size(model)); expected ($n, $n)"))
+    return size(model) == (n, n) ||
+           throw(DimensionMismatch("model has size $(size(model)); expected ($n, $n)"))
 end
 
 # ---------------------------------------------------------------------------
@@ -156,7 +156,7 @@ A named stage-structured population component of a [`PopulationSystem`](@ref).
 This constructor is for a stage vector. The vector is copied and converted to floating
 point, and the model is checked against its length.
 """
-struct PopulationComponent{T<:Real, M, P}
+struct PopulationComponent{T<:Real,M,P}
     model::M
     population::P
     stage_names::Vector{Symbol}
@@ -166,30 +166,31 @@ struct PopulationComponent{T<:Real, M, P}
 end
 
 function PopulationComponent(model, population::AbstractVector{<:Real};
-        stage_names::AbstractVector{Symbol} = Symbol[],
-        species::Symbol = :default,
-        type::Symbol = :default,
-        patch::Symbol = :default)
+                             stage_names::AbstractVector{Symbol}=Symbol[],
+                             species::Symbol=:default,
+                             type::Symbol=:default,
+                             patch::Symbol=:default)
     pop = collect(float.(population))
     isempty(pop) && throw(ArgumentError("population must contain at least one stage"))
     inferred_stage_names = isempty(stage_names) ?
-        component_stage_names(model, length(pop)) :
-        collect(stage_names)
-    length(inferred_stage_names) == length(pop) || throw(DimensionMismatch(
-        "stage_names length $(length(inferred_stage_names)) does not match population length $(length(pop))"))
+                           component_stage_names(model, length(pop)) :
+                           collect(stage_names)
+    length(inferred_stage_names) == length(pop) ||
+        throw(DimensionMismatch("stage_names length $(length(inferred_stage_names)) does not match population length $(length(pop))"))
     validate_component_model(model, length(pop))
-    return PopulationComponent{eltype(pop), typeof(model), typeof(pop)}(
-        model,
-        pop,
-        inferred_stage_names,
-        species,
-        type,
-        patch)
+    return PopulationComponent{eltype(pop),typeof(model),typeof(pop)}(model,
+                                                                      pop,
+                                                                      inferred_stage_names,
+                                                                      species,
+                                                                      type,
+                                                                      patch)
 end
 
 _component_eltype(::PopulationComponent{T}) where {T} = T
 
-_validate_stage(comp::PopulationComponent, stage::Int) = _validate_stage(comp.population, stage)
+function _validate_stage(comp::PopulationComponent, stage::Int)
+    return _validate_stage(comp.population, stage)
+end
 
 """
     convert_component(component, T)
@@ -198,19 +199,20 @@ Return `component` with element type `T`. A vector-carried component is rebuilt 
 converted copy of its vector. Other carriers are kept as they are, by reference, and must
 already have element type `T`.
 """
-function convert_component(comp::PopulationComponent{S}, ::Type{T}) where {S<:Real, T<:Real}
-    S === T || throw(ArgumentError(
-        "cannot convert a component carried by $(typeof(comp.population)) from $S to $T"))
+function convert_component(comp::PopulationComponent{S}, ::Type{T}) where {S<:Real,T<:Real}
+    S === T ||
+        throw(ArgumentError("cannot convert a component carried by $(typeof(comp.population)) from $S to $T"))
     return comp
 end
 
-function convert_component(comp::PopulationComponent{S, M, P}, ::Type{T}) where
-        {S<:Real, M, P<:AbstractVector, T<:Real}
-    PopulationComponent(comp.model, T.(comp.population);
-        stage_names = comp.stage_names,
-        species = comp.species,
-        type = comp.type,
-        patch = comp.patch)
+function convert_component(comp::PopulationComponent{S,M,P},
+                           ::Type{T}) where
+         {S<:Real,M,P<:AbstractVector,T<:Real}
+    return PopulationComponent(comp.model, T.(comp.population);
+                               stage_names=comp.stage_names,
+                               species=comp.species,
+                               type=comp.type,
+                               patch=comp.patch)
 end
 
 # ---------------------------------------------------------------------------
@@ -233,26 +235,27 @@ state with `get_state(system, name)`.
 """
 struct PopulationSystem{T<:Real}
     order::Vector{Symbol}
-    components::Dict{Symbol, PopulationComponent{T}}
-    state::Dict{Symbol, Any}
+    components::Dict{Symbol,PopulationComponent{T}}
+    state::Dict{Symbol,Any}
 end
 
-function PopulationSystem(pairs::Pair{Symbol}...; state = NamedTuple())
-    isempty(pairs) && throw(ArgumentError("PopulationSystem must have at least one component"))
+function PopulationSystem(pairs::Pair{Symbol}...; state=NamedTuple())
+    isempty(pairs) &&
+        throw(ArgumentError("PopulationSystem must have at least one component"))
 
     order = Symbol[]
     raw_components = PopulationComponent[]
     for (name, value) in pairs
         name in order && throw(ArgumentError("duplicate component name: $name"))
         comp = value isa PopulationComponent ? value : as_component(value)
-        comp isa PopulationComponent || throw(ArgumentError(
-            "expected PopulationComponent for :$name, got $(typeof(comp))"))
+        comp isa PopulationComponent ||
+            throw(ArgumentError("expected PopulationComponent for :$name, got $(typeof(comp))"))
         push!(order, name)
         push!(raw_components, comp)
     end
 
     T = promote_type(map(_component_eltype, raw_components)...)
-    components = Dict{Symbol, PopulationComponent{T}}()
+    components = Dict{Symbol,PopulationComponent{T}}()
     for (name, comp) in zip(order, raw_components)
         components[name] = convert_component(comp, T)
     end
@@ -262,17 +265,16 @@ end
 
 function _coerce_state(state)
     if state isa NamedTuple
-        return Dict{Symbol, Any}(k => deepcopy(v) for (k, v) in pairs(state))
+        return Dict{Symbol,Any}(k => deepcopy(v) for (k, v) in pairs(state))
     elseif state isa AbstractDict
-        return Dict{Symbol, Any}(Symbol(k) => deepcopy(v) for (k, v) in pairs(state))
+        return Dict{Symbol,Any}(Symbol(k) => deepcopy(v) for (k, v) in pairs(state))
     elseif state isa AbstractVector && all(x -> x isa AbstractStateVariable, state)
         # State variables are shared with the caller, not copied.
-        return Dict{Symbol, Any}(sv.name => sv for sv in state)
+        return Dict{Symbol,Any}(sv.name => sv for sv in state)
     elseif state isa AbstractVector && all(x -> x isa Pair, state)
-        return Dict{Symbol, Any}(Symbol(k) => deepcopy(v) for (k, v) in state)
+        return Dict{Symbol,Any}(Symbol(k) => deepcopy(v) for (k, v) in state)
     else
-        throw(ArgumentError(
-            "state must be a NamedTuple, AbstractDict, vector of pairs, or vector of state variables"))
+        throw(ArgumentError("state must be a NamedTuple, AbstractDict, vector of pairs, or vector of state variables"))
     end
 end
 
@@ -284,7 +286,8 @@ Base.pairs(sys::PopulationSystem) = ((name, sys.components[name]) for name in sy
 
 function Base.show(io::IO, sys::PopulationSystem)
     state_suffix = isempty(sys.state) ? "" : ", $(length(sys.state)) state vars"
-    print(io, "PopulationSystem($(length(sys)) components: $(join(sys.order, ", "))$state_suffix)")
+    return print(io,
+                 "PopulationSystem($(length(sys)) components: $(join(sys.order, ", "))$state_suffix)")
 end
 
 # ---------------------------------------------------------------------------
@@ -332,47 +335,55 @@ or in one population carrier. For a stage vector it is the sum of the entries.
 function total_population end
 
 total_population(population::AbstractVector{<:Real}) = sum(population)
-total_population(sys::PopulationSystem) =
-    sum(total_population(comp.population) for (_, comp) in pairs(sys))
+function total_population(sys::PopulationSystem)
+    return sum(total_population(comp.population) for (_, comp) in pairs(sys))
+end
 
 """
     component_total(system, name)
 
 Total number of individuals in one component.
 """
-component_total(sys::PopulationSystem, name::Symbol) = total_population(sys[name].population)
+function component_total(sys::PopulationSystem, name::Symbol)
+    return total_population(sys[name].population)
+end
 
 """
     component_totals(system)
 
 Dictionary of the total number of individuals in each component.
 """
-component_totals(sys::PopulationSystem{T}) where {T} =
-    Dict{Symbol, T}(name => total_population(comp.population) for (name, comp) in pairs(sys))
+function component_totals(sys::PopulationSystem{T}) where {T}
+    return Dict{Symbol,T}(name => total_population(comp.population)
+                          for (name, comp) in pairs(sys))
+end
 
 """
     by_species(system, species)
 
 The `(name, component)` pairs of the components with the given species label.
 """
-by_species(sys::PopulationSystem, species::Symbol) =
-    [(name, comp) for (name, comp) in pairs(sys) if comp.species == species]
+function by_species(sys::PopulationSystem, species::Symbol)
+    return [(name, comp) for (name, comp) in pairs(sys) if comp.species == species]
+end
 
 """
     by_type(system, type)
 
 The `(name, component)` pairs of the components with the given type label.
 """
-by_type(sys::PopulationSystem, type::Symbol) =
-    [(name, comp) for (name, comp) in pairs(sys) if comp.type == type]
+function by_type(sys::PopulationSystem, type::Symbol)
+    return [(name, comp) for (name, comp) in pairs(sys) if comp.type == type]
+end
 
 """
     by_patch(system, patch)
 
 The `(name, component)` pairs of the components with the given patch label.
 """
-by_patch(sys::PopulationSystem, patch::Symbol) =
-    [(name, comp) for (name, comp) in pairs(sys) if comp.patch == patch]
+function by_patch(sys::PopulationSystem, patch::Symbol)
+    return [(name, comp) for (name, comp) in pairs(sys) if comp.patch == patch]
+end
 
 # ---------------------------------------------------------------------------
 # Adding and removing individuals
@@ -455,14 +466,14 @@ struct TransferRule{F} <: AbstractInteractionRule
 end
 
 function TransferRule(source::Symbol, target::Symbol, fraction_fn;
-        source_stage::Int = 1,
-        target_stage::Int = 1,
-        name::Symbol = Symbol(source, "_to_", target))
+                      source_stage::Int=1,
+                      target_stage::Int=1,
+                      name::Symbol=Symbol(source, "_to_", target))
     return TransferRule(name, source, source_stage, target, target_stage, fraction_fn)
 end
 
 function TransferRule(source::Symbol, source_stage::Int, target::Symbol, target_stage::Int,
-        fraction_fn; name::Symbol = Symbol(source, "_to_", target))
+                      fraction_fn; name::Symbol=Symbol(source, "_to_", target))
     return TransferRule(name, source, source_stage, target, target_stage, fraction_fn)
 end
 
@@ -481,15 +492,16 @@ struct ReproductionRule{F} <: AbstractInteractionRule
 end
 
 function ReproductionRule(target::Symbol, reproduction_fn;
-        stage::Int = 1,
-        name::Symbol = Symbol("reproduce_", target))
+                          stage::Int=1,
+                          name::Symbol=Symbol("reproduce_", target))
     stage >= 1 || throw(ArgumentError("stage must be >= 1"))
     return ReproductionRule(name, target, stage, reproduction_fn)
 end
 
-ReproductionRule(target::Symbol, stage::Int, reproduction_fn;
-        name::Symbol = Symbol("reproduce_", target)) =
-    ReproductionRule(target, reproduction_fn; stage = stage, name = name)
+function ReproductionRule(target::Symbol, stage::Int, reproduction_fn;
+                          name::Symbol=Symbol("reproduce_", target))
+    return ReproductionRule(target, reproduction_fn; stage=stage, name=name)
+end
 
 """
     MortalityRule(target, mortality_fn; stage = 0, name)
@@ -505,8 +517,8 @@ struct MortalityRule{F} <: AbstractInteractionRule
 end
 
 function MortalityRule(target::Symbol, mortality_fn;
-        stage::Int = 0,
-        name::Symbol = Symbol("mortality_", target))
+                       stage::Int=0,
+                       name::Symbol=Symbol("mortality_", target))
     stage >= 0 || throw(ArgumentError("stage must be >= 0"))
     return MortalityRule(name, target, stage, mortality_fn)
 end
@@ -535,7 +547,9 @@ an event that does not use it, it falls back to the first.
 """
 function apply_event! end
 
-apply_event!(ev::AbstractScheduledEvent, sys, env, day::Int, p) = apply_event!(ev, sys, day, p)
+function apply_event!(ev::AbstractScheduledEvent, sys, env, day::Int, p)
+    return apply_event!(ev, sys, day, p)
+end
 
 """
     PulseRelease(target, amount, interval; stage_idx = 1, start_day = 0, end_day, name)
@@ -555,18 +569,21 @@ struct PulseRelease{T<:Real} <: AbstractScheduledEvent
 end
 
 function PulseRelease(target::Symbol, amount::Real, interval::Int;
-        stage_idx::Int = 1,
-        start_day::Int = 0,
-        end_day::Int = typemax(Int),
-        name::Symbol = Symbol("pulse_", target))
+                      stage_idx::Int=1,
+                      start_day::Int=0,
+                      end_day::Int=typemax(Int),
+                      name::Symbol=Symbol("pulse_", target))
     interval > 0 || throw(ArgumentError("interval must be positive"))
     stage_idx >= 1 || throw(ArgumentError("stage_idx must be >= 1"))
     _validate_nonnegative("release amount", amount)
-    return PulseRelease(name, target, stage_idx, float(amount), interval, start_day, end_day)
+    return PulseRelease(name, target, stage_idx, float(amount), interval, start_day,
+                        end_day)
 end
 
-PulseRelease(target::Symbol, stage_idx::Int, amount::Real, interval::Int; kwargs...) =
-    PulseRelease(target, amount, interval; stage_idx = stage_idx, kwargs...)
+function PulseRelease(target::Symbol, stage_idx::Int, amount::Real, interval::Int;
+                      kwargs...)
+    return PulseRelease(target, amount, interval; stage_idx=stage_idx, kwargs...)
+end
 
 function apply_event!(ev::PulseRelease, sys::PopulationSystem, day::Int, p)
     day < ev.start_day && return false
@@ -591,15 +608,16 @@ struct SingleDayRelease{T<:Real} <: AbstractScheduledEvent
 end
 
 function SingleDayRelease(target::Symbol, amount::Real, day::Int;
-        stage_idx::Int = 1,
-        name::Symbol = Symbol("release_", target))
+                          stage_idx::Int=1,
+                          name::Symbol=Symbol("release_", target))
     stage_idx >= 1 || throw(ArgumentError("stage_idx must be >= 1"))
     _validate_nonnegative("release amount", amount)
     return SingleDayRelease(name, target, stage_idx, float(amount), day)
 end
 
-SingleDayRelease(target::Symbol, stage_idx::Int, amount::Real, day::Int; kwargs...) =
-    SingleDayRelease(target, amount, day; stage_idx = stage_idx, kwargs...)
+function SingleDayRelease(target::Symbol, stage_idx::Int, amount::Real, day::Int; kwargs...)
+    return SingleDayRelease(target, amount, day; stage_idx=stage_idx, kwargs...)
+end
 
 function apply_event!(ev::SingleDayRelease, sys::PopulationSystem, day::Int, p)
     day == ev.day || return false
@@ -622,11 +640,11 @@ struct SprayEvent <: AbstractScheduledEvent
 end
 
 function SprayEvent(targets::AbstractVector{Symbol},
-        kill_fractions::AbstractVector{<:Real},
-        days::AbstractVector{Int};
-        name::Symbol = :spray)
-    length(targets) == length(kill_fractions) || throw(DimensionMismatch(
-        "targets length $(length(targets)) does not match kill_fractions length $(length(kill_fractions))"))
+                    kill_fractions::AbstractVector{<:Real},
+                    days::AbstractVector{Int};
+                    name::Symbol=:spray)
+    length(targets) == length(kill_fractions) ||
+        throw(DimensionMismatch("targets length $(length(targets)) does not match kill_fractions length $(length(kill_fractions))"))
     foreach(frac -> _validate_fraction("kill fraction", frac), kill_fractions)
     return SprayEvent(name, collect(targets), Float64.(kill_fractions), collect(days))
 end
