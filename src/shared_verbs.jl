@@ -52,21 +52,27 @@ function to_dde_problem end
 
 """
     net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix;
-                   start = 1, method = :generation, xmax = 1000, lx_crit = 0.01)
+                   start = 1, method = :fundamental, xmax = 1000, lx_crit = 0.01)
 
 Net reproductive rate ``R_0``: expected lifetime reproductive output per individual.
 
 # Methods
-- `:generation`: computes ``R_0 = \\sum_x l_x m_x`` from the stage-to-age cohort
-  schedule starting at `start`, truncated once survivorship drops below `lx_crit`
-  or at age `xmax`.
-- `:fundamental`: exact next-generation spectral radius
-  ``R_0 = \\rho(R (I - U)^{-1})`` (Caswell 2001).
+- `:fundamental` (default): exact next-generation spectral radius
+  ``R_0 = \\rho(R (I - U)^{-1})`` (Caswell 2001). Exact for all absorbing survival
+  matrices, including long-lived Type-III species and models with multi-stage
+  recruitment.
+- `:generation`: opt-in life-table approximation computing
+  ``R_0 = \\sum_{x=0}^{x_{\\max}} l_x m_x`` from the stage-to-age cohort schedule
+  starting at `start`, truncated once survivorship drops below `lx_crit` or at age
+  `xmax`. Note that for long-lived Type-III species with high juvenile mortality,
+  the default `lx_crit = 0.01` can truncate the cohort before reproductive maturity;
+  use the default `method = :fundamental` or pass a smaller `lx_crit` with a
+  sufficiently large `xmax`.
 
 Model packages extend `net_repro_rate` for their own model and kernel types.
 """
 function net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix; start::Int=1,
-                        method::Symbol=:generation, xmax::Int=1000,
+                        method::Symbol=:fundamental, xmax::Int=1000,
                         lx_crit::Real=0.01)
     n = size(matU, 1)
     size(matU, 2) == n || throw(DimensionMismatch("matU must be square"))
@@ -74,7 +80,20 @@ function net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix; start::Int=1
         throw(DimensionMismatch("matR $(size(matR)) must match matU ($n, $n)"))
     1 <= start <= n || throw(ArgumentError("start ($start) must be between 1 and $n"))
 
-    if method == :generation
+    if method == :fundamental
+        Uf = Matrix{Float64}(matU)
+        Rf = Matrix{Float64}(matR)
+        ImU = Matrix{Float64}(I, n, n) - Uf
+        F_lu = lu(ImU; check=false)
+        issuccess(F_lu) || return Inf
+        N = inv(F_lu)
+        all(isfinite, N) || return Inf
+        R0_mat = Rf * N
+        all(isfinite, R0_mat) || return NaN
+        return maximum(abs, eigvals(R0_mat))
+    elseif method == :generation
+        xmax >= 0 || throw(ArgumentError("xmax ($xmax) must be non-negative"))
+        lx_crit >= 0 || throw(ArgumentError("lx_crit ($lx_crit) must be non-negative"))
         Uf = Matrix{Float64}(matU)
         Rf = Matrix{Float64}(matR)
         n_vec = zeros(Float64, n)
@@ -94,19 +113,8 @@ function net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix; start::Int=1
             surv < lx_crit && break
         end
         return r0
-    elseif method == :fundamental
-        Uf = Matrix{Float64}(matU)
-        Rf = Matrix{Float64}(matR)
-        ImU = Matrix{Float64}(I, n, n) - Uf
-        F_lu = lu(ImU; check=false)
-        issuccess(F_lu) || return Inf
-        N = inv(F_lu)
-        all(isfinite, N) || return Inf
-        R0_mat = Rf * N
-        all(isfinite, R0_mat) || return NaN
-        return maximum(abs, eigvals(R0_mat))
     else
-        throw(ArgumentError("method must be :generation or :fundamental"))
+        throw(ArgumentError("method must be :fundamental or :generation"))
     end
 end
 
@@ -178,7 +186,7 @@ end
 
 function project(kernels::AbstractVector{<:AbstractMatrix}, env::MarkovEnvironment,
                  n0::AbstractVector, tspan::Int; n_reps::Int=1,
-                 initial_state::Union{Int,Nothing}=nothing,
+                 initial_state::Union{Int,Symbol,Nothing}=nothing,
                  rng::AbstractRNG=Random.default_rng())
     return project_markov(rng, kernels, env, n0, tspan;
                           n_reps=n_reps, initial_state=initial_state)

@@ -116,7 +116,7 @@ end
 function quasi_extinction(kernels::AbstractVector{<:AbstractMatrix},
                           env::MarkovEnvironment, n0::AbstractVector, tspan::Int;
                           threshold::Real=1.0, n_reps::Int=100,
-                          initial_state::Union{Int,Nothing}=nothing,
+                          initial_state::Union{Int,Symbol,Nothing}=nothing,
                           rng::AbstractRNG=Random.default_rng())
     res = project_markov(rng, kernels, env, n0, tspan;
                          n_reps=n_reps, initial_state=initial_state)
