@@ -126,9 +126,11 @@ draws instead of `O(n[j])` — identical distribution, no per-individual loop.
 
 Returns `n_next`.
 """
-function demographic_step!(rng::AbstractRNG, n_next::AbstractVector{<:Integer},
-                           n::AbstractVector{<:Integer},
-                           transition::AbstractMatrix, fecundity::AbstractMatrix)
+function demographic_step!(
+        rng::AbstractRNG, n_next::AbstractVector{<:Integer},
+        n::AbstractVector{<:Integer},
+        transition::AbstractMatrix, fecundity::AbstractMatrix
+    )
     k = length(n)
     fill!(n_next, 0)
     # Survival / movement: sequential-Binomial ("stick-breaking") realization of
@@ -170,8 +172,10 @@ end
 
 Allocating form of [`demographic_step!`](@ref).
 """
-function demographic_step(rng::AbstractRNG, n::AbstractVector,
-                          transition::AbstractMatrix, fecundity::AbstractMatrix)
+function demographic_step(
+        rng::AbstractRNG, n::AbstractVector,
+        transition::AbstractMatrix, fecundity::AbstractMatrix
+    )
     n_next = zeros(Int, length(n))
     demographic_step!(rng, n_next, collect(Int, n), transition, fecundity)
     return n_next
@@ -195,8 +199,10 @@ struct DemographicReaction{P}
     stoichiometry::Vector{Int}
 end
 
-function DemographicReaction(propensity, n_states::Integer,
-                             changes::Pair{<:Integer,<:Integer}...)
+function DemographicReaction(
+        propensity, n_states::Integer,
+        changes::Pair{<:Integer, <:Integer}...
+    )
     s = zeros(Int, n_states)
     for (i, δ) in changes
         s[i] += δ
@@ -212,7 +218,7 @@ integer count vector. This is the shared IR consumed by demographic realizers �
 the continuous-time [`gillespie`](@ref) here, and discrete-time / PDMP realizers
 in the backend packages.
 """
-struct DemographicReactionSystem{R<:DemographicReaction}
+struct DemographicReactionSystem{R <: DemographicReaction}
     n_states::Int
     reactions::Vector{R}
 end
@@ -238,7 +244,7 @@ end
 Sum of all reaction propensities at state `n`.
 """
 function total_propensity(sys::DemographicReactionSystem, n, p, t)
-    return sum(_propensity(rx.propensity, n, p, t) for rx in sys.reactions; init=0.0)
+    return sum(_propensity(rx.propensity, n, p, t) for rx in sys.reactions; init = 0.0)
 end
 
 """
@@ -263,8 +269,10 @@ integer count vectors after each event (including the initial state). Stops at
 Propensities are assumed time-homogeneous between events; explicitly
 time-dependent rates require thinning, which this reference realizer does not do.
 """
-function gillespie(rng::AbstractRNG, sys::DemographicReactionSystem, n0, tspan;
-                   p=nothing, max_events::Int=1_000_000)
+function gillespie(
+        rng::AbstractRNG, sys::DemographicReactionSystem, n0, tspan;
+        p = nothing, max_events::Int = 1_000_000
+    )
     t = float(tspan[1])
     tend = float(tspan[2])
     n = collect(Int, n0)
@@ -317,7 +325,7 @@ chain when off-diagonal flows are genuine movements. For models where
 off-diagonal entries are fecundity (a parent persists while producing
 offspring), build the reactions explicitly so the stoichiometry is right.
 """
-function generator_reactions(G::AbstractMatrix; source=nothing)
+function generator_reactions(G::AbstractMatrix; source = nothing)
     n = size(G, 1)
     size(G, 2) == n || throw(DimensionMismatch("generator must be square; got $(size(G))"))
     reactions = DemographicReaction[]
@@ -325,8 +333,10 @@ function generator_reactions(G::AbstractMatrix; source=nothing)
         i == j && continue
         r = G[j, i]
         if r > 0
-            push!(reactions,
-                  DemographicReaction(_linear_propensity(r, i), n, i => -1, j => +1))
+            push!(
+                reactions,
+                DemographicReaction(_linear_propensity(r, i), n, i => -1, j => +1)
+            )
         elseif r < 0
             throw(ArgumentError("off-diagonal generator entry G[$j,$i] = $r is negative; not a valid rate"))
         end

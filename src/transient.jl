@@ -21,7 +21,7 @@ function _dominant_projector(A_hat::Matrix{Float64}, is_nonneg::Bool)
     F = eigen(A_hat)
     vals = F.values
     λ_max = maximum(real, vals)
-    tol = 1e-10 * max(1.0, abs(λ_max))
+    tol = 1.0e-10 * max(1.0, abs(λ_max))
     dom_idx = findall(v -> abs(v - λ_max) <= tol, vals)
 
     if length(dom_idx) == 1
@@ -29,8 +29,8 @@ function _dominant_projector(A_hat::Matrix{Float64}, is_nonneg::Bool)
         w = copy(ea.stable_dist)
         v = copy(ea.repro_value)
         if is_nonneg
-            w .= ifelse.(abs.(w) .< 1e-12, 0.0, w)
-            v .= ifelse.(abs.(v) .< 1e-12, 0.0, v)
+            w .= ifelse.(abs.(w) .< 1.0e-12, 0.0, w)
+            v .= ifelse.(abs.(v) .< 1.0e-12, 0.0, v)
             ws = sum(w)
             ws > 0 && (w ./= ws)
             vw = dot(v, w)
@@ -42,12 +42,12 @@ function _dominant_projector(A_hat::Matrix{Float64}, is_nonneg::Bool)
 
     # Multi-dimensional dominant eigenspace: attempt full biorthogonal projection
     V = F.vectors
-    luV = lu(V; check=false)
+    luV = lu(V; check = false)
     if issuccess(luV)
         Vinv = inv(luV)
         P1 = real.(V[:, dom_idx] * Vinv[dom_idx, :])
         if is_nonneg
-            P1 .= ifelse.(abs.(P1) .< 1e-12, 0.0, P1)
+            P1 .= ifelse.(abs.(P1) .< 1.0e-12, 0.0, P1)
         end
         return P1
     end
@@ -77,8 +77,8 @@ function _validate_initial_vector(n0::AbstractVector, n::Int)
     return n0f ./ s
 end
 
-_min_col_sum(M::AbstractMatrix) = minimum(sum(M; dims=1))
-_max_col_sum(M::AbstractMatrix) = maximum(sum(abs, M; dims=1))
+_min_col_sum(M::AbstractMatrix) = minimum(sum(M; dims = 1))
+_max_col_sum(M::AbstractMatrix) = maximum(sum(abs, M; dims = 1))
 
 """
     first_step_amplification(A::AbstractMatrix)
@@ -190,8 +190,10 @@ Returns a scalar `Float64` by default, or `(value, t_min)` when
 ``0 \\le \\underline{\\rho}_{\\max} \\le \\underline{\\rho}_1 \\le 1`` and
 ``\\underline{\\rho}_{\\max} \\le \\underline{\\rho}_\\infty``.
 """
-function max_attenuation(A::AbstractMatrix; tmax::Integer=1000, tol::Real=1e-8,
-                         return_time::Bool=false)
+function max_attenuation(
+        A::AbstractMatrix; tmax::Integer = 1000, tol::Real = 1.0e-8,
+        return_time::Bool = false
+    )
     tmax >= 1 || throw(ArgumentError("tmax must be at least 1, got $tmax"))
     A_hat, _, is_nonneg = _standardise_projection(A)
     P1 = _dominant_projector(A_hat, is_nonneg)
@@ -259,9 +261,11 @@ Returns a scalar `Float64` by default, or `(value, t_min)` when
 `return_time = true`. Satisfies
 ``\\underline{\\rho}_{\\max} \\le \\text{case\\_attenuation}(A, n_0) \\le 1``.
 """
-function case_attenuation(A::AbstractMatrix, n0::AbstractVector;
-                          tmax::Integer=1000, tol::Real=1e-8,
-                          return_time::Bool=false)
+function case_attenuation(
+        A::AbstractMatrix, n0::AbstractVector;
+        tmax::Integer = 1000, tol::Real = 1.0e-8,
+        return_time::Bool = false
+    )
     tmax >= 1 || throw(ArgumentError("tmax must be at least 1, got $tmax"))
     A_hat, _, is_nonneg = _standardise_projection(A)
     u = _validate_initial_vector(n0, size(A_hat, 1))
@@ -307,8 +311,10 @@ Compute a `NamedTuple` summarising the Stott et al. (2011) transient bounds for
 When an initial vector `n0` is provided, also includes `case_attenuation`,
 `case_attenuation_time`, and `case_inertia`.
 """
-function transient_summary(A::AbstractMatrix, n0::Union{AbstractVector,Nothing}=nothing;
-                           tmax::Integer=1000, tol::Real=1e-8)
+function transient_summary(
+        A::AbstractMatrix, n0::Union{AbstractVector, Nothing} = nothing;
+        tmax::Integer = 1000, tol::Real = 1.0e-8
+    )
     A_hat, _, is_nonneg = _standardise_projection(A)
     P1 = _dominant_projector(A_hat, is_nonneg)
     p1_norm = max(1.0, opnorm(P1, 1))
@@ -345,28 +351,36 @@ function transient_summary(A::AbstractMatrix, n0::Union{AbstractVector,Nothing}=
     end
     best_lo = max(0.0, best_lo)
 
-    base_nt = (first_step_amplification=rho1_up,
-               max_amplification=best_up,
-               max_amplification_time=t_up,
-               first_step_attenuation=rho1_lo,
-               max_attenuation=best_lo,
-               max_attenuation_time=t_lo,
-               upper_inertia=up_in,
-               lower_inertia=lo_in)
+    base_nt = (
+        first_step_amplification = rho1_up,
+        max_amplification = best_up,
+        max_amplification_time = t_up,
+        first_step_attenuation = rho1_lo,
+        max_attenuation = best_lo,
+        max_attenuation_time = t_lo,
+        upper_inertia = up_in,
+        lower_inertia = lo_in,
+    )
 
     if n0 === nothing
         return base_nt
     end
 
-    c_att, c_t = case_attenuation(A, n0; tmax=tmax, tol=tol, return_time=true)
+    c_att, c_t = case_attenuation(A, n0; tmax = tmax, tol = tol, return_time = true)
     c_in = case_inertia(A, n0)
-    return merge(base_nt,
-                 (case_attenuation=c_att,
-                  case_attenuation_time=c_t,
-                  case_inertia=c_in))
+    return merge(
+        base_nt,
+        (
+            case_attenuation = c_att,
+            case_attenuation_time = c_t,
+            case_inertia = c_in,
+        )
+    )
 end
 
-function transient_summary(sol::AbstractProjectionSolution,
-                           n0::Union{AbstractVector,Nothing}=nothing; kwargs...)
+function transient_summary(
+        sol::AbstractProjectionSolution,
+        n0::Union{AbstractVector, Nothing} = nothing; kwargs...
+    )
     return transient_summary(_get_single_kernel(sol), n0; kwargs...)
 end

@@ -64,8 +64,12 @@ may add methods supporting additional quadrature (`rule`), positivity (`ensure_n
 column normalisation (`normalize_columns`) options. Not exported.
 """
 function discretise_kernel(kernel_fn, domain; options...)
-    return throw(ArgumentError("left_kan_extension on a ContinuousDomain uses the midpoint rule; the options " *
-                               "$(join(keys(options), ", ")) need CategoricalPopulationDynamics.jl to be loaded"))
+    return throw(
+        ArgumentError(
+            "left_kan_extension on a ContinuousDomain uses the midpoint rule; the options " *
+                "$(join(keys(options), ", ")) need CategoricalPopulationDynamics.jl to be loaded"
+        )
+    )
 end
 
 """
@@ -161,8 +165,10 @@ The number of fine bins must be an integer multiple of the number of coarse bins
 # Returns
 - an `n_coarse × n_coarse` transition matrix
 """
-function coarsen(A::AbstractMatrix, from_domain::ContinuousDomain,
-                 to_domain::ContinuousDomain)
+function coarsen(
+        A::AbstractMatrix, from_domain::ContinuousDomain,
+        to_domain::ContinuousDomain
+    )
     size(A, 1) == size(A, 2) ||
         throw(DimensionMismatch("coarsen expects a square matrix, got size $(size(A))"))
     n_fine = from_domain.n_meshpoints

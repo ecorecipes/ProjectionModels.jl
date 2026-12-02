@@ -54,7 +54,7 @@ function is_primitive(A::AbstractMatrix)
     n = size(A, 1)
     n == 1 && return A[1, 1] > 0
     !is_irreducible(A) && return false
-    power = n^2 - 2*n + 2
+    power = n^2 - 2 * n + 2
     M = float.(abs.(A))
     return _all_positive_power(M, power)
 end

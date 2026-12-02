@@ -18,7 +18,7 @@ using Random
         @test result.delta_lambda ≈ result.lambda_treatment - result.lambda_reference
 
         # Test midpoint vs reference method
-        result_ref = ltre(A2, A1; method=:reference)
+        result_ref = ltre(A2, A1; method = :reference)
         @test abs(sum(result_ref.contributions) - result_ref.delta_lambda) < 0.1
 
         # Test multiple treatments
@@ -45,16 +45,17 @@ using Random
         @test !result.directional
         # Exact LTRE should perfectly recover Δλ
         actual_diff = lambda(A2) - lambda(A1)
-        @test abs(sum(result.effects) - actual_diff) < 1e-10
+        @test abs(sum(result.effects) - actual_diff) < 1.0e-10
 
         # Directional version
-        result_dir = exact_ltre(A2, A1; directional=true)
+        result_dir = exact_ltre(A2, A1; directional = true)
         @test result_dir.directional
-        @test abs(sum(result_dir.effects) - actual_diff) < 1e-10
+        @test abs(sum(result_dir.effects) - actual_diff) < 1.0e-10
 
         # Limited interaction order
-        result_max2 = exact_ltre(A2, A1; maxint=2)
+        result_max2 = exact_ltre(A2, A1; maxint = 2)
         @test length(result_max2.effects) <= length(result.effects)
+        @test_throws ArgumentError exact_ltre(A2, A1; maxint = :invalid)
     end
 
     @testset "Exact random-design LTRE" begin
@@ -62,6 +63,7 @@ using Random
         @test result isa ExactLTREResult
         @test result.method == :random
         @test length(result.effects) > 0
+        @test_throws ArgumentError exact_ltre([A1, A2, A3]; maxint = :invalid)
     end
 
     @testset "SNA-LTRE" begin
@@ -79,8 +81,10 @@ using Random
     @testset "Stochastic LTRE" begin
         # Small times/burn_in to keep the O(n^2) sensitivity simulation fast;
         # this is checking plumbing/reproducibility, not statistical precision.
-        result = stochastic_ltre([A1, A2], [A3];
-                                 times=400, burn_in=50, rng=Random.Xoshiro(1))
+        result = stochastic_ltre(
+            [A1, A2], [A3];
+            times = 400, burn_in = 50, rng = Random.Xoshiro(1)
+        )
         @test result isa StochasticLTREResult
         @test size(result.cont_mean) == (3, 3)
         @test size(result.cont_sd) == (3, 3)
@@ -90,10 +94,14 @@ using Random
         @test isfinite(result.lambda_s_reference)
 
         # Explicit rng makes the simulation reproducible.
-        result_a = stochastic_ltre([A1, A2], [A3];
-                                   times=400, burn_in=50, rng=Random.Xoshiro(42))
-        result_b = stochastic_ltre([A1, A2], [A3];
-                                   times=400, burn_in=50, rng=Random.Xoshiro(42))
+        result_a = stochastic_ltre(
+            [A1, A2], [A3];
+            times = 400, burn_in = 50, rng = Random.Xoshiro(42)
+        )
+        result_b = stochastic_ltre(
+            [A1, A2], [A3];
+            times = 400, burn_in = 50, rng = Random.Xoshiro(42)
+        )
         @test result_a.lambda_s_treatment == result_b.lambda_s_treatment
         @test result_a.lambda_s_reference == result_b.lambda_s_reference
         @test result_a.cont_mean == result_b.cont_mean

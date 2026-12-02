@@ -33,16 +33,24 @@ P = [0.7 0.3; 0.6 0.4]
 env = MarkovEnvironment(P; state_names=[:good, :bad])
 ```
 """
-struct MarkovEnvironment{T<:Real,M<:AbstractMatrix{T}}
+struct MarkovEnvironment{T <: Real, M <: AbstractMatrix{T}}
     transition_matrix::M
     n_environments::Int
     stationary_distribution::Vector{T}
     state_names::Vector{Symbol}
 
-    function MarkovEnvironment(P::AbstractMatrix{T};
-                               state_names::Union{Nothing,
-                                                  AbstractVector{<:Union{Symbol,
-                                                                         AbstractString}}}=nothing) where {T<:Real}
+    function MarkovEnvironment(
+            P::AbstractMatrix{T};
+            state_names::Union{
+                Nothing,
+                AbstractVector{
+                    <:Union{
+                        Symbol,
+                        AbstractString,
+                    },
+                },
+            } = nothing
+        ) where {T <: Real}
         n = size(P, 1)
         n >= 1 || throw(ArgumentError("Transition matrix must be non-empty"))
         size(P, 2) == n || throw(DimensionMismatch("Transition matrix must be square"))
@@ -52,7 +60,7 @@ struct MarkovEnvironment{T<:Real,M<:AbstractMatrix{T}}
             throw(ArgumentError("Transition matrix entries must be non-negative"))
         for i in 1:n
             row_sum = sum(@view P[i, :])
-            abs(row_sum - one(T)) < 1e-10 ||
+            abs(row_sum - one(T)) < 1.0e-10 ||
                 throw(ArgumentError("Row $i sums to $row_sum, not 1.0. Transition matrix must be row-stochastic."))
         end
 
@@ -74,7 +82,7 @@ struct MarkovEnvironment{T<:Real,M<:AbstractMatrix{T}}
         π ./= sum(π)
 
         Tf = float(T)
-        return new{Tf,Matrix{Tf}}(Matrix{Tf}(P), n, Vector{Tf}(π), names)
+        return new{Tf, Matrix{Tf}}(Matrix{Tf}(P), n, Vector{Tf}(π), names)
     end
 end
 
@@ -98,8 +106,10 @@ end
 Sample the next environment state index given `current_state` (an `Int` index in
 `1:env.n_environments` or a `Symbol` matching `env.state_names`), using `rng`.
 """
-function sample_next(rng::AbstractRNG, env::MarkovEnvironment,
-                     current_state::Union{Int,Symbol})
+function sample_next(
+        rng::AbstractRNG, env::MarkovEnvironment,
+        current_state::Union{Int, Symbol}
+    )
     idx = _resolve_env_state(env, current_state)
     r = rand(rng)
     acc = 0.0
@@ -112,8 +122,10 @@ function sample_next(rng::AbstractRNG, env::MarkovEnvironment,
     return env.n_environments
 end
 
-function sample_next(env::MarkovEnvironment, current_state::Union{Int,Symbol};
-                     rng::AbstractRNG=Random.default_rng())
+function sample_next(
+        env::MarkovEnvironment, current_state::Union{Int, Symbol};
+        rng::AbstractRNG = Random.default_rng()
+    )
     return sample_next(rng, env, current_state)
 end
 
@@ -135,7 +147,7 @@ function sample_initial(rng::AbstractRNG, env::MarkovEnvironment)
     return env.n_environments
 end
 
-function sample_initial(env::MarkovEnvironment; rng::AbstractRNG=Random.default_rng())
+function sample_initial(env::MarkovEnvironment; rng::AbstractRNG = Random.default_rng())
     return sample_initial(rng, env)
 end
 
@@ -149,8 +161,10 @@ Generate a length-`n_steps` sequence of environment state indices from `env`.
 `initial_state` may be `nothing` (draw from the stationary distribution), an `Int`
 index in `1:env.n_environments`, or a `Symbol` matching `env.state_names`.
 """
-function simulate_environments(rng::AbstractRNG, env::MarkovEnvironment, n_steps::Int;
-                               initial_state::Union{Int,Symbol,Nothing}=nothing)
+function simulate_environments(
+        rng::AbstractRNG, env::MarkovEnvironment, n_steps::Int;
+        initial_state::Union{Int, Symbol, Nothing} = nothing
+    )
     n_steps >= 0 || throw(ArgumentError("n_steps must be non-negative, got $n_steps"))
     init_idx = initial_state === nothing ? nothing : _resolve_env_state(env, initial_state)
     n_steps == 0 && return Int[]
@@ -162,10 +176,12 @@ function simulate_environments(rng::AbstractRNG, env::MarkovEnvironment, n_steps
     return states
 end
 
-function simulate_environments(env::MarkovEnvironment, n_steps::Int;
-                               initial_state::Union{Int,Symbol,Nothing}=nothing,
-                               rng::AbstractRNG=Random.default_rng())
-    return simulate_environments(rng, env, n_steps; initial_state=initial_state)
+function simulate_environments(
+        env::MarkovEnvironment, n_steps::Int;
+        initial_state::Union{Int, Symbol, Nothing} = nothing,
+        rng::AbstractRNG = Random.default_rng()
+    )
+    return simulate_environments(rng, env, n_steps; initial_state = initial_state)
 end
 
 """
@@ -194,9 +210,11 @@ Named tuple `(trajectories, env_sequences)` where `trajectories` is
 `(tspan + 1) × n_reps` of total population sizes and `env_sequences` is
 `tspan × n_reps` of environment indices.
 """
-function project_markov(rng::AbstractRNG, kernels::AbstractVector{<:AbstractMatrix},
-                        env::MarkovEnvironment, n0::AbstractVector, tspan::Int;
-                        n_reps::Int=1, initial_state::Union{Int,Symbol,Nothing}=nothing)
+function project_markov(
+        rng::AbstractRNG, kernels::AbstractVector{<:AbstractMatrix},
+        env::MarkovEnvironment, n0::AbstractVector, tspan::Int;
+        n_reps::Int = 1, initial_state::Union{Int, Symbol, Nothing} = nothing
+    )
     length(kernels) == env.n_environments ||
         throw(ArgumentError("Number of kernels ($(length(kernels))) must match number of environments ($(env.n_environments))"))
     tspan >= 0 || throw(ArgumentError("tspan must be non-negative, got $tspan"))
@@ -211,7 +229,7 @@ function project_markov(rng::AbstractRNG, kernels::AbstractVector{<:AbstractMatr
         trajectories[1, rep] = sum(pop)
 
         if tspan > 0
-            seq = simulate_environments(rng, env, tspan; initial_state=init_idx)
+            seq = simulate_environments(rng, env, tspan; initial_state = init_idx)
             @inbounds for t in 1:tspan
                 state = seq[t]
                 env_sequences[t, rep] = state
@@ -221,15 +239,19 @@ function project_markov(rng::AbstractRNG, kernels::AbstractVector{<:AbstractMatr
         end
     end
 
-    return (trajectories=trajectories, env_sequences=env_sequences)
+    return (trajectories = trajectories, env_sequences = env_sequences)
 end
 
-function project_markov(kernels::AbstractVector{<:AbstractMatrix},
-                        env::MarkovEnvironment, n0::AbstractVector, tspan::Int;
-                        n_reps::Int=1, initial_state::Union{Int,Symbol,Nothing}=nothing,
-                        rng::AbstractRNG=Random.default_rng())
-    return project_markov(rng, kernels, env, n0, tspan;
-                          n_reps=n_reps, initial_state=initial_state)
+function project_markov(
+        kernels::AbstractVector{<:AbstractMatrix},
+        env::MarkovEnvironment, n0::AbstractVector, tspan::Int;
+        n_reps::Int = 1, initial_state::Union{Int, Symbol, Nothing} = nothing,
+        rng::AbstractRNG = Random.default_rng()
+    )
+    return project_markov(
+        rng, kernels, env, n0, tspan;
+        n_reps = n_reps, initial_state = initial_state
+    )
 end
 
 """
@@ -245,32 +267,38 @@ Estimate the long-run stochastic growth rate ``\\lambda_s = \\exp(r_s)`` for a
 set of environment-specific projection matrices driven either by a
 [`MarkovEnvironment`](@ref) or by uniform i.i.d. resampling.
 """
-function stochastic_growth_rate(kernels::AbstractVector{<:AbstractMatrix},
-                                env::MarkovEnvironment;
-                                n_steps::Int=10000, burn_in::Int=1000,
-                                initial_state::Union{Int,Symbol,Nothing}=nothing,
-                                rng::AbstractRNG=Random.default_rng())
+function stochastic_growth_rate(
+        kernels::AbstractVector{<:AbstractMatrix},
+        env::MarkovEnvironment;
+        n_steps::Int = 10000, burn_in::Int = 1000,
+        initial_state::Union{Int, Symbol, Nothing} = nothing,
+        rng::AbstractRNG = Random.default_rng()
+    )
     length(kernels) == env.n_environments ||
         throw(ArgumentError("Number of kernels ($(length(kernels))) must match number of environments ($(env.n_environments))"))
     0 <= burn_in < n_steps ||
         throw(ArgumentError("burn_in ($burn_in) must satisfy 0 <= burn_in < n_steps ($n_steps)"))
-    seq = simulate_environments(rng, env, n_steps; initial_state=initial_state)
-    return _stochastic_lambda_from_sequence(kernels, seq; burn_in=burn_in)
+    seq = simulate_environments(rng, env, n_steps; initial_state = initial_state)
+    return _stochastic_lambda_from_sequence(kernels, seq; burn_in = burn_in)
 end
 
-function stochastic_growth_rate(kernels::AbstractVector{<:AbstractMatrix};
-                                n_steps::Int=10000, burn_in::Int=1000,
-                                rng::AbstractRNG=Random.default_rng())
+function stochastic_growth_rate(
+        kernels::AbstractVector{<:AbstractMatrix};
+        n_steps::Int = 10000, burn_in::Int = 1000,
+        rng::AbstractRNG = Random.default_rng()
+    )
     isempty(kernels) && throw(ArgumentError("kernels must not be empty"))
     0 <= burn_in < n_steps ||
         throw(ArgumentError("burn_in ($burn_in) must satisfy 0 <= burn_in < n_steps ($n_steps)"))
     seq = rand(rng, 1:length(kernels), n_steps)
-    return _stochastic_lambda_from_sequence(kernels, seq; burn_in=burn_in)
+    return _stochastic_lambda_from_sequence(kernels, seq; burn_in = burn_in)
 end
 
-function _stochastic_lambda_from_sequence(kernels::AbstractVector{<:AbstractMatrix},
-                                          seq::AbstractVector{Int};
-                                          burn_in::Int=0)
+function _stochastic_lambda_from_sequence(
+        kernels::AbstractVector{<:AbstractMatrix},
+        seq::AbstractVector{Int};
+        burn_in::Int = 0
+    )
     n_steps = length(seq)
     n = size(kernels[1], 1)
     u = fill(1.0 / n, n)

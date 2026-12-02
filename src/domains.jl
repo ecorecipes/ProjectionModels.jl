@@ -20,12 +20,12 @@ rule.
 The domain `[lower, upper]` is divided into `n_meshpoints` bins. Meshpoints are
 the midpoints of each bin.
 """
-struct ContinuousDomain{T<:Real} <: AbstractStateDomain
+struct ContinuousDomain{T <: Real} <: AbstractStateDomain
     lower::T
     upper::T
     n_meshpoints::Int
 
-    function ContinuousDomain(lower::T, upper::T, n_meshpoints::Int) where {T<:Real}
+    function ContinuousDomain(lower::T, upper::T, n_meshpoints::Int) where {T <: Real}
         lower < upper || throw(ArgumentError("lower must be less than upper"))
         n_meshpoints > 0 || throw(ArgumentError("n_meshpoints must be positive"))
         return new{T}(lower, upper, n_meshpoints)
@@ -67,7 +67,7 @@ Return the bin midpoints of `d`.
 """
 function meshpoints(d::ContinuousDomain{T}) where {T}
     n = d.n_meshpoints
-    domain_bounds = range(d.lower, d.upper; length=n + 1)
+    domain_bounds = range(d.lower, d.upper; length = n + 1)
     return [(domain_bounds[i] + domain_bounds[i + 1]) / 2 for i in 1:n]
 end
 
@@ -80,7 +80,7 @@ Return the `n_meshpoints + 1` bin edges spanning `[lower, upper]` for a
 [`ProductDomain`](@ref).
 """
 function bounds(d::ContinuousDomain)
-    return collect(range(d.lower, d.upper; length=d.n_meshpoints + 1))
+    return collect(range(d.lower, d.upper; length = d.n_meshpoints + 1))
 end
 
 """
@@ -121,12 +121,12 @@ n_states(dom2d)    # 300
 cell_measure(dom2d) # step_size(size_dom) * step_size(load_dom)
 ```
 """
-struct ProductDomain{N,D<:Tuple{Vararg{ContinuousDomain,N}}} <: AbstractStateDomain
+struct ProductDomain{N, D <: Tuple{Vararg{ContinuousDomain, N}}} <: AbstractStateDomain
     domains::D
 
-    function ProductDomain(domains::D) where {N,D<:Tuple{Vararg{ContinuousDomain,N}}}
+    function ProductDomain(domains::D) where {N, D <: Tuple{Vararg{ContinuousDomain, N}}}
         N >= 1 || throw(ArgumentError("ProductDomain requires at least one factor domain"))
-        return new{N,D}(domains)
+        return new{N, D}(domains)
     end
 end
 
@@ -160,10 +160,10 @@ meshpoints(d::ProductDomain, dim::Int) = meshpoints(d.domains[dim])
 
 function meshpoints(d::ProductDomain{N}) where {N}
     axes_pts = axis_meshpoints(d)
-    pts = Vector{NTuple{N,Float64}}(undef, n_states(d))
+    pts = Vector{NTuple{N, Float64}}(undef, n_states(d))
     k = 1
     for pt in Iterators.product(axes_pts...)
-        pts[k] = NTuple{N,Float64}(pt)
+        pts[k] = NTuple{N, Float64}(pt)
         k += 1
     end
     return pts
@@ -234,7 +234,7 @@ function cartesian_to_linear(d::ProductDomain{N}, idx::CartesianIndex{N}) where 
     return LinearIndices(size(d))[idx]
 end
 
-function cartesian_to_linear(d::ProductDomain{N}, I::Vararg{Integer,N}) where {N}
+function cartesian_to_linear(d::ProductDomain{N}, I::Vararg{Integer, N}) where {N}
     return LinearIndices(size(d))[I...]
 end
 
@@ -261,5 +261,5 @@ function marginal(d::ProductDomain{N}, v::AbstractVector, dim::Int) where {N}
     A = reshape_state(d, v)
     N == 1 && return collect(vec(A))
     other_dims = Tuple(k for k in 1:N if k != dim)
-    return collect(vec(sum(A; dims=other_dims)))
+    return collect(vec(sum(A; dims = other_dims)))
 end

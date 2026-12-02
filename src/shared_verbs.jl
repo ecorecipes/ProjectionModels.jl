@@ -71,9 +71,11 @@ Net reproductive rate ``R_0``: expected lifetime reproductive output per individ
 
 Model packages extend `net_repro_rate` for their own model and kernel types.
 """
-function net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix; start::Int=1,
-                        method::Symbol=:fundamental, xmax::Int=1000,
-                        lx_crit::Real=0.01)
+function net_repro_rate(
+        matU::AbstractMatrix, matR::AbstractMatrix; start::Int = 1,
+        method::Symbol = :fundamental, xmax::Int = 1000,
+        lx_crit::Real = 0.01
+    )
     n = size(matU, 1)
     size(matU, 2) == n || throw(DimensionMismatch("matU must be square"))
     size(matR) == (n, n) ||
@@ -84,7 +86,7 @@ function net_repro_rate(matU::AbstractMatrix, matR::AbstractMatrix; start::Int=1
         Uf = Matrix{Float64}(matU)
         Rf = Matrix{Float64}(matR)
         ImU = Matrix{Float64}(I, n, n) - Uf
-        F_lu = lu(ImU; check=false)
+        F_lu = lu(ImU; check = false)
         issuccess(F_lu) || return Inf
         N = inv(F_lu)
         all(isfinite, N) || return Inf
@@ -155,8 +157,10 @@ Project a structured population forward in time.
 Model packages extend `project` for their own problem, model, kernel, and
 periodic types.
 """
-function project(A::AbstractMatrix, n0::AbstractVector, n_steps::Int;
-                 normalize::Bool=false)
+function project(
+        A::AbstractMatrix, n0::AbstractVector, n_steps::Int;
+        normalize::Bool = false
+    )
     size(A, 1) == size(A, 2) || throw(DimensionMismatch("Projection matrix must be square"))
     length(n0) == size(A, 1) ||
         throw(DimensionMismatch("Initial state length ($(length(n0))) must match matrix size ($(size(A, 1)))"))
@@ -181,15 +185,19 @@ function project(A::AbstractMatrix, n0::AbstractVector, n_steps::Int;
         totals[t + 1] = tot
     end
 
-    return (t=collect(0:n_steps), u=u, totals=totals, lambdas=lambdas)
+    return (t = collect(0:n_steps), u = u, totals = totals, lambdas = lambdas)
 end
 
-function project(kernels::AbstractVector{<:AbstractMatrix}, env::MarkovEnvironment,
-                 n0::AbstractVector, tspan::Int; n_reps::Int=1,
-                 initial_state::Union{Int,Symbol,Nothing}=nothing,
-                 rng::AbstractRNG=Random.default_rng())
-    return project_markov(rng, kernels, env, n0, tspan;
-                          n_reps=n_reps, initial_state=initial_state)
+function project(
+        kernels::AbstractVector{<:AbstractMatrix}, env::MarkovEnvironment,
+        n0::AbstractVector, tspan::Int; n_reps::Int = 1,
+        initial_state::Union{Int, Symbol, Nothing} = nothing,
+        rng::AbstractRNG = Random.default_rng()
+    )
+    return project_markov(
+        rng, kernels, env, n0, tspan;
+        n_reps = n_reps, initial_state = initial_state
+    )
 end
 
 """

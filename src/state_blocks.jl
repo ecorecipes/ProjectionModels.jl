@@ -15,7 +15,7 @@ Describe a flattened state vector made of named contiguous blocks.
 """
 struct StateBlockLayout
     names::Vector{Symbol}
-    ranges::Dict{Symbol,UnitRange{Int}}
+    ranges::Dict{Symbol, UnitRange{Int}}
     n_states::Int
 end
 
@@ -26,7 +26,7 @@ function StateBlockLayout(names::AbstractVector{Symbol}, sizes::AbstractVector{<
         throw(ArgumentError("StateBlockLayout must contain at least one block"))
 
     order = Symbol[]
-    ranges = Dict{Symbol,UnitRange{Int}}()
+    ranges = Dict{Symbol, UnitRange{Int}}()
     start = 1
 
     for (name, size) in zip(names, sizes)
@@ -42,7 +42,7 @@ function StateBlockLayout(names::AbstractVector{Symbol}, sizes::AbstractVector{<
     return StateBlockLayout(order, ranges, start - 1)
 end
 
-function StateBlockLayout(blocks::Pair{Symbol,<:Integer}...)
+function StateBlockLayout(blocks::Pair{Symbol, <:Integer}...)
     return StateBlockLayout(collect(first.(blocks)), [last(block) for block in blocks])
 end
 
@@ -79,7 +79,7 @@ blockrange(layout::StateBlockLayout, name::Symbol) = layout[name]
 Return a dictionary of block ranges keyed by name.
 """
 function blockranges(layout::StateBlockLayout)
-    return Dict{Symbol,UnitRange{Int}}(name => layout[name] for name in layout.names)
+    return Dict{Symbol, UnitRange{Int}}(name => layout[name] for name in layout.names)
 end
 
 """
@@ -89,18 +89,22 @@ Split a flattened state vector into named blocks.
 
 When `copy=false`, the returned dictionary contains views into `state`.
 """
-function split_state(state::AbstractVector, layout::StateBlockLayout; copy::Bool=true)
+function split_state(state::AbstractVector, layout::StateBlockLayout; copy::Bool = true)
     length(state) == length(layout) ||
         throw(DimensionMismatch("state has length $(length(state)); layout expects $(length(layout))"))
 
     if copy
         T = eltype(state)
-        return Dict{Symbol,Vector{T}}(name => collect(state[layout[name]])
-                                      for name in layout.names)
+        return Dict{Symbol, Vector{T}}(
+            name => collect(state[layout[name]])
+                for name in layout.names
+        )
     end
 
-    return Dict{Symbol,AbstractVector}(name => view(state, layout[name])
-                                       for name in layout.names)
+    return Dict{Symbol, AbstractVector}(
+        name => view(state, layout[name])
+            for name in layout.names
+    )
 end
 
 """

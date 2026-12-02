@@ -13,8 +13,8 @@
         @test isabstracttype(SPC.AbstractTransportDiscretization)
         @test SPC.FixedMeshUpwind() isa SPC.AbstractTransportDiscretization
         @test SPC.FixedMeshUpwind().n_mesh === nothing
-        @test SPC.FixedMeshUpwind(n_mesh=40).n_mesh == 40
-        @test SPC.FixedMeshUpwind(40) == SPC.FixedMeshUpwind(n_mesh=Int32(40))
+        @test SPC.FixedMeshUpwind(n_mesh = 40).n_mesh == 40
+        @test SPC.FixedMeshUpwind(40) == SPC.FixedMeshUpwind(n_mesh = Int32(40))
     end
 
     @test DiscreteTime() isa AbstractTimeSemantics

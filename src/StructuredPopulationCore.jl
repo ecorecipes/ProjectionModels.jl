@@ -15,7 +15,7 @@ export AbstractTimeSemantics, DiscreteTime, ContinuousTime
 export AbstractStateSemantics, FiniteState, ContinuousState
 export AbstractDensityDependence, DensityIndependent, DensityDependent
 export AbstractStochasticity, Deterministic, StochasticKernelResampled,
-       StochasticParameterResampled
+    StochasticParameterResampled
 export Demographic
 export DirectIteration, EigenAnalysis
 export DelayGeneratorTerm

@@ -68,7 +68,7 @@ Measures rate of convergence to stable distribution.
 """
 function damping_ratio(A::AbstractMatrix)
     F = eigen(A)
-    vals = sort(abs.(F.values); rev=true)
+    vals = sort(abs.(F.values); rev = true)
     length(vals) < 2 && return Inf
     abs(vals[2]) < eps(Float64) && return Inf
     return vals[1] / vals[2]
@@ -82,13 +82,13 @@ end
 Dominant eigenvalue from solution. Uses eigenanalysis if available,
 otherwise computes stochastic growth rate from per-step lambdas.
 """
-function lambda(sol::AbstractProjectionSolution; burn_in_frac=0.1)
+function lambda(sol::AbstractProjectionSolution; burn_in_frac = 0.1)
     if sol.eigenanalysis !== nothing
         return sol.eigenanalysis.lambda
     end
     if !isempty(sol.lambdas)
         burn_in = round(Int, length(sol.lambdas) * burn_in_frac)
-        return stochastic_growth_rate(sol; burn_in=burn_in)
+        return stochastic_growth_rate(sol; burn_in = burn_in)
     end
     return error("No lambda available. Run with DirectIteration or EigenAnalysis.")
 end
@@ -149,7 +149,7 @@ end
 Stochastic growth rate: `exp(mean(log(lambda_t)))` for `t > burn_in`.
 Geometric mean of per-step growth rates on the log scale.
 """
-function stochastic_growth_rate(sol::AbstractProjectionSolution; burn_in=0)
+function stochastic_growth_rate(sol::AbstractProjectionSolution; burn_in = 0)
     isempty(sol.lambdas) && error("No per-step lambdas available.")
     λs = sol.lambdas[(burn_in + 1):end]
     pos = filter(x -> x > 0, λs)

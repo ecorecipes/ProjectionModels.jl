@@ -197,19 +197,19 @@ struct EigenAnalysis end
 A shared delayed linear contribution for continuous-time generator formulations.
 The operator may be a matrix or a callable returning one.
 """
-struct DelayGeneratorTerm{T<:Real,O}
+struct DelayGeneratorTerm{T <: Real, O}
     lag::T
     operator::O
 
-    function DelayGeneratorTerm{T,O}(lag::T, operator::O) where {T<:Real,O}
+    function DelayGeneratorTerm{T, O}(lag::T, operator::O) where {T <: Real, O}
         lag > zero(T) || throw(ArgumentError("lag must be positive"))
-        return new{T,O}(lag, operator)
+        return new{T, O}(lag, operator)
     end
 end
 
 function DelayGeneratorTerm(lag::Real, operator)
     T = typeof(float(lag))
-    return DelayGeneratorTerm{T,typeof(operator)}(T(lag), operator)
+    return DelayGeneratorTerm{T, typeof(operator)}(T(lag), operator)
 end
 
 """
@@ -238,7 +238,7 @@ cells per species in PhysiologicallyBasedDemographicModels.jl).
 Not exported from the core package: the packages that use it export it.
 """
 struct FixedMeshUpwind <: AbstractTransportDiscretization
-    n_mesh::Union{Nothing,Int}
+    n_mesh::Union{Nothing, Int}
 end
 
-FixedMeshUpwind(; n_mesh::Union{Nothing,Integer}=nothing) = FixedMeshUpwind(n_mesh)
+FixedMeshUpwind(; n_mesh::Union{Nothing, Integer} = nothing) = FixedMeshUpwind(n_mesh)

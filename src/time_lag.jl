@@ -54,8 +54,10 @@ one per lag index (0, 1, ..., L).
 The augmented block matrix with kernel matrices in the top row and identity
 matrices on the sub-diagonal.
 """
-function expand_lag_matrix(lag_kernels::AbstractVector{<:AbstractMatrix},
-                           lag_structure::TimeLagStructure)
+function expand_lag_matrix(
+        lag_kernels::AbstractVector{<:AbstractMatrix},
+        lag_structure::TimeLagStructure
+    )
     L = lag_structure.max_lag
     length(lag_kernels) == L + 1 ||
         throw(ArgumentError("Expected $(L + 1) lag kernels, got $(length(lag_kernels))"))
@@ -66,9 +68,12 @@ function expand_lag_matrix(lag_kernels::AbstractVector{<:AbstractMatrix},
             throw(DimensionMismatch("All lag kernels must be $m × $m; kernel $i is $(size(K))"))
     end
 
-    T = promote_type(map(eltype, lag_kernels)...)
+    T = eltype(lag_kernels[1])
+    for i in 2:length(lag_kernels)
+        T = promote_type(T, eltype(lag_kernels[i]))
+    end
     n_total = (L + 1) * m
-    K_aug = zeros(T, n_total, n_total)
+    K_aug = zeros(T::Type, n_total, n_total)
 
     # Top block row: [K_0, K_1, ..., K_L]
     for k in 0:L
@@ -109,15 +114,17 @@ Extract the component matrices from an augmented block matrix.
 A named tuple `(kernels=Vector{Matrix}, m=Int, lag_structure=TimeLagStructure)`
 where `kernels[k+1]` is the matrix acting on `n(t-k)`.
 """
-function extract_lag_components(K_aug::AbstractMatrix, m::Int,
-                                lag_structure::TimeLagStructure)
+function extract_lag_components(
+        K_aug::AbstractMatrix, m::Int,
+        lag_structure::TimeLagStructure
+    )
     L = lag_structure.max_lag
     n_total = (L + 1) * m
     size(K_aug) == (n_total, n_total) ||
         throw(DimensionMismatch("Expected $(n_total)×$(n_total) augmented matrix"))
 
     kernels = [Matrix(K_aug[1:m, (k * m + 1):((k + 1) * m)]) for k in 0:L]
-    return (kernels=kernels, m=m, lag_structure=lag_structure)
+    return (kernels = kernels, m = m, lag_structure = lag_structure)
 end
 
 """
@@ -176,7 +183,7 @@ function net_repro_rate_lagged(P::AbstractMatrix, F::AbstractMatrix)
 
     ImU = Matrix{Float64}(I, n, n) .- U_aug
     d = det(ImU)
-    abs(d) < 1e-15 && return Inf
+    abs(d) < 1.0e-15 && return Inf
 
     N_aug = inv(ImU)
     R0_mat = F_aug * N_aug
@@ -195,8 +202,10 @@ the fundamental matrix.
 `lag_kernels[1]` is treated as the survival/transition kernel (U),
 and `lag_kernels[2:end]` as fecundity kernels at each lag.
 """
-function net_repro_rate_lagged(lag_kernels::AbstractVector{<:AbstractMatrix},
-                               lag_structure::TimeLagStructure)
+function net_repro_rate_lagged(
+        lag_kernels::AbstractVector{<:AbstractMatrix},
+        lag_structure::TimeLagStructure
+    )
     L = lag_structure.max_lag
     length(lag_kernels) == L + 1 ||
         throw(ArgumentError("Expected $(L + 1) lag kernels, got $(length(lag_kernels))"))
@@ -226,7 +235,7 @@ function net_repro_rate_lagged(lag_kernels::AbstractVector{<:AbstractMatrix},
 
     ImU = Matrix{Float64}(I, n, n) .- U_aug
     d = det(ImU)
-    abs(d) < 1e-15 && return Inf
+    abs(d) < 1.0e-15 && return Inf
 
     N_aug = inv(ImU)
     R0_mat = F_aug * N_aug

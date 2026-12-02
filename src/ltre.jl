@@ -27,7 +27,7 @@ Result of a deterministic LTRE analysis.
 - `lambda_reference`: λ of reference matrix
 - `delta_lambda`: Difference in λ (treatment - reference)
 """
-struct LTREResult{T<:Real}
+struct LTREResult{T <: Real}
     contributions::Matrix{T}
     difference::Matrix{T}
     sensitivity_matrix::Matrix{T}
@@ -49,7 +49,7 @@ Result of a stochastic LTRE analysis (Davison et al. 2010).
 - `lambda_s_treatment`: Stochastic λ of treatment
 - `lambda_s_reference`: Stochastic λ of reference
 """
-struct StochasticLTREResult{T<:Real}
+struct StochasticLTREResult{T <: Real}
     cont_mean::Matrix{T}
     cont_sd::Matrix{T}
     mean_diff::Matrix{T}
@@ -78,7 +78,7 @@ Decomposes stochastic growth rate differences into four additive components:
 - `r_reference`: log(λ_s) for reference
 - `delta_r`: Difference in log(λ_s)
 """
-struct SNALTREResult{T<:Real}
+struct SNALTREResult{T <: Real}
     cont_mean::Matrix{T}
     cont_elasticity::Matrix{T}
     cont_cv::Matrix{T}
@@ -104,7 +104,7 @@ linear approximation.
 - `method`: `:fixed` or `:random`
 - `directional`: Whether a directional (true) or symmetric (false) decomposition was used
 """
-struct ExactLTREResult{T<:Real}
+struct ExactLTREResult{T <: Real}
     indices_varying::Vector{Int}
     effects::Vector{T}
     effect_indices::Vector{Vector{Int}}
@@ -125,7 +125,7 @@ Result of a classical random-design LTRE analysis.
 - `lambda_mean`: λ of the mean matrix
 - `var_lambda`: Observed variance in λ across matrices
 """
-struct RandomLTREResult{T<:Real}
+struct RandomLTREResult{T <: Real}
     contributions::Matrix{T}
     covariance_matrix::Matrix{T}
     sensitivity_vec::Vector{T}
@@ -157,8 +157,10 @@ where sᵢⱼ is the sensitivity evaluated at the midpoint (default) or referenc
 # Returns
 An `LTREResult` with element-level contributions.
 """
-function ltre(treatment::AbstractMatrix, reference::AbstractMatrix;
-              method::Symbol=:midpoint)
+function ltre(
+        treatment::AbstractMatrix, reference::AbstractMatrix;
+        method::Symbol = :midpoint
+    )
     size(treatment) == size(reference) ||
         throw(DimensionMismatch("Treatment and reference matrices must have the same dimensions"))
 
@@ -196,9 +198,11 @@ end
 LTRE for multiple treatment matrices against a single reference.
 Returns a vector of `LTREResult`s.
 """
-function ltre(treatments::AbstractVector{<:AbstractMatrix},
-              reference::AbstractMatrix; method::Symbol=:midpoint)
-    return [ltre(t, reference; method=method) for t in treatments]
+function ltre(
+        treatments::AbstractVector{<:AbstractMatrix},
+        reference::AbstractMatrix; method::Symbol = :midpoint
+    )
+    return [ltre(t, reference; method = method) for t in treatments]
 end
 
 """
@@ -212,8 +216,10 @@ LTRE for a set of matrices, using their mean (default) or a specific index as re
          or an integer index into `mats`
 - `method`: `:midpoint` or `:reference` for sensitivity evaluation
 """
-function ltre(mats::AbstractVector{<:AbstractMatrix};
-              ref::Union{Symbol,Int}=:mean, method::Symbol=:midpoint)
+function ltre(
+        mats::AbstractVector{<:AbstractMatrix};
+        ref::Union{Symbol, Int} = :mean, method::Symbol = :midpoint
+    )
     isempty(mats) && throw(ArgumentError("Must provide at least one matrix"))
 
     reference = if ref == :mean
@@ -224,7 +230,7 @@ function ltre(mats::AbstractVector{<:AbstractMatrix};
         throw(ArgumentError("ref must be :mean or an integer index"))
     end
 
-    return [ltre(m, reference; method=method) for m in mats]
+    return [ltre(m, reference; method = method) for m in mats]
 end
 
 # --- Stochastic LTRE ---
@@ -250,10 +256,12 @@ Uses simulation to estimate stochastic sensitivities to mean and variance.
 - `burn_in`: Steps to discard before computing growth rates
 - `rng`: Random number generator used for all stochastic simulation, for reproducibility
 """
-function stochastic_ltre(treatment_mats::AbstractVector{<:AbstractMatrix},
-                         reference_mats::AbstractVector{<:AbstractMatrix};
-                         times::Int=10000, burn_in::Int=3000,
-                         rng::AbstractRNG=Random.default_rng())
+function stochastic_ltre(
+        treatment_mats::AbstractVector{<:AbstractMatrix},
+        reference_mats::AbstractVector{<:AbstractMatrix};
+        times::Int = 10000, burn_in::Int = 3000,
+        rng::AbstractRNG = Random.default_rng()
+    )
     isempty(treatment_mats) && throw(ArgumentError("treatment_mats cannot be empty"))
     isempty(reference_mats) && throw(ArgumentError("reference_mats cannot be empty"))
 
@@ -276,18 +284,24 @@ function stochastic_ltre(treatment_mats::AbstractVector{<:AbstractMatrix},
     mid_sd = (sd_treat .+ sd_ref) ./ 2
 
     # Stochastic sensitivities via simulation
-    sens_mean, sens_sd = _stochastic_sensitivities(mid_mean, mid_sd, n;
-                                                   times=times, burn_in=burn_in, rng=rng)
+    sens_mean, sens_sd = _stochastic_sensitivities(
+        mid_mean, mid_sd, n;
+        times = times, burn_in = burn_in, rng = rng
+    )
 
     # Contributions
     cont_mean = mean_diff .* sens_mean
     cont_sd = sd_diff .* sens_sd
 
     # Stochastic growth rates
-    λs_treat = _simulate_stochastic_lambda(treatment_mats; times=times, burn_in=burn_in,
-                                           rng=rng)
-    λs_ref = _simulate_stochastic_lambda(reference_mats; times=times, burn_in=burn_in,
-                                         rng=rng)
+    λs_treat = _simulate_stochastic_lambda(
+        treatment_mats; times = times, burn_in = burn_in,
+        rng = rng
+    )
+    λs_ref = _simulate_stochastic_lambda(
+        reference_mats; times = times, burn_in = burn_in,
+        rng = rng
+    )
 
     return StochasticLTREResult{T}(cont_mean, cont_sd, mean_diff, sd_diff, λs_treat, λs_ref)
 end
@@ -313,8 +327,10 @@ The SNA approximation for log(λ_s) is:
 where eᵢⱼ = elasticity of element (i,j), and τᵢⱼₖₗ is the temporal
 covariance between elements (i,j) and (k,l) scaled by their means.
 """
-function sna_ltre(treatment_mats::AbstractVector{<:AbstractMatrix},
-                  reference_mats::AbstractVector{<:AbstractMatrix})
+function sna_ltre(
+        treatment_mats::AbstractVector{<:AbstractMatrix},
+        reference_mats::AbstractVector{<:AbstractMatrix}
+    )
     isempty(treatment_mats) && throw(ArgumentError("treatment_mats cannot be empty"))
     isempty(reference_mats) && throw(ArgumentError("reference_mats cannot be empty"))
 
@@ -391,8 +407,10 @@ function sna_ltre(treatment_mats::AbstractVector{<:AbstractMatrix},
     r_treat = log(λ_treat) - 0.5 * _sna_variance_term(elas_treat, cov_treat)
     r_ref = log(λ_ref) - 0.5 * _sna_variance_term(elas_ref, cov_ref)
 
-    return SNALTREResult{T}(cont_mean, cont_elasticity, cont_cv, cont_correlation,
-                            r_treat, r_ref, r_treat - r_ref)
+    return SNALTREResult{T}(
+        cont_mean, cont_elasticity, cont_cv, cont_correlation,
+        r_treat, r_ref, r_treat - r_ref
+    )
 end
 
 # --- Helper functions ---
@@ -415,8 +433,10 @@ Compute temporal covariance matrix between all pairs of matrix elements.
 Returns an n² × n² matrix where entry (ij, kl) is cov(a_ij, a_kl) / (ā_ij × ā_kl),
 using the scaled covariance (coefficient of variation formulation).
 """
-function _temporal_covariance(mats::AbstractVector{<:AbstractMatrix},
-                              mean_mat::AbstractMatrix)
+function _temporal_covariance(
+        mats::AbstractVector{<:AbstractMatrix},
+        mean_mat::AbstractMatrix
+    )
     n = size(mean_mat, 1)
     n2 = n * n
     T = Float64
@@ -462,9 +482,11 @@ function _sna_variance_term(elas::AbstractMatrix, cov::AbstractMatrix)
 end
 
 """Simulate stochastic growth rate by random matrix sampling."""
-function _simulate_stochastic_lambda(mats::AbstractVector{<:AbstractMatrix};
-                                     times::Int=10000, burn_in::Int=3000,
-                                     rng::AbstractRNG=Random.default_rng())
+function _simulate_stochastic_lambda(
+        mats::AbstractVector{<:AbstractMatrix};
+        times::Int = 10000, burn_in::Int = 3000,
+        rng::AbstractRNG = Random.default_rng()
+    )
     n = size(mats[1], 1)
     k = length(mats)
     pop = ones(Float64, n)
@@ -490,14 +512,16 @@ function _simulate_stochastic_lambda(mats::AbstractVector{<:AbstractMatrix};
 end
 
 """Compute stochastic sensitivities to mean and SD via numerical perturbation."""
-function _stochastic_sensitivities(mid_mean::AbstractMatrix, mid_sd::AbstractMatrix,
-                                   n::Int; times::Int=10000, burn_in::Int=3000,
-                                   pert::Float64=1e-4,
-                                   rng::AbstractRNG=Random.default_rng())
+function _stochastic_sensitivities(
+        mid_mean::AbstractMatrix, mid_sd::AbstractMatrix,
+        n::Int; times::Int = 10000, burn_in::Int = 3000,
+        pert::Float64 = 1.0e-4,
+        rng::AbstractRNG = Random.default_rng()
+    )
     T = Float64
 
     # Generate matrices from mid_mean + Normal(0, mid_sd) for baseline
-    function generate_mats(μ, σ; n_env=50)
+    function generate_mats(μ, σ; n_env = 50)
         mats = Matrix{T}[]
         for _ in 1:n_env
             m = μ .+ σ .* randn(rng, T, size(μ)...)
@@ -508,7 +532,7 @@ function _stochastic_sensitivities(mid_mean::AbstractMatrix, mid_sd::AbstractMat
     end
 
     base_mats = generate_mats(mid_mean, mid_sd)
-    base_λs = _simulate_stochastic_lambda(base_mats; times=times, burn_in=burn_in, rng=rng)
+    base_λs = _simulate_stochastic_lambda(base_mats; times = times, burn_in = burn_in, rng = rng)
     base_r = log(max(base_λs, eps(T)))
 
     sens_mean = zeros(T, n, n)
@@ -519,16 +543,28 @@ function _stochastic_sensitivities(mid_mean::AbstractMatrix, mid_sd::AbstractMat
         μ_pert = copy(mid_mean)
         μ_pert[i, j] += pert
         pert_mats = generate_mats(μ_pert, mid_sd)
-        pert_r = log(max(_simulate_stochastic_lambda(pert_mats; times=times,
-                                                     burn_in=burn_in, rng=rng), eps(T)))
+        pert_r = log(
+            max(
+                _simulate_stochastic_lambda(
+                    pert_mats; times = times,
+                    burn_in = burn_in, rng = rng
+                ), eps(T)
+            )
+        )
         sens_mean[i, j] = (pert_r - base_r) / pert
 
         # Sensitivity to SD
         σ_pert = copy(mid_sd)
         σ_pert[i, j] += pert
         pert_mats = generate_mats(mid_mean, σ_pert)
-        pert_r = log(max(_simulate_stochastic_lambda(pert_mats; times=times,
-                                                     burn_in=burn_in, rng=rng), eps(T)))
+        pert_r = log(
+            max(
+                _simulate_stochastic_lambda(
+                    pert_mats; times = times,
+                    burn_in = burn_in, rng = rng
+                ), eps(T)
+            )
+        )
         sens_sd[i, j] = (pert_r - base_r) / pert
     end
 
@@ -606,8 +642,10 @@ model built via `model_builder(params)` whose result supports [`lambda`](@ref):
 Returns a `NamedTuple` `(contributions, differences, sensitivities,
 lambda_treatment, lambda_reference, delta_lambda)`.
 """
-function ltre(model_builder::Function, p_treat::NamedTuple, p_ref::NamedTuple;
-              method::Symbol=:midpoint, pert::Real=1e-5)
+function ltre(
+        model_builder::Function, p_treat::NamedTuple, p_ref::NamedTuple;
+        method::Symbol = :midpoint, pert::Real = 1.0e-5
+    )
     ks = keys(p_treat)
     ks == keys(p_ref) ||
         throw(ArgumentError("p_treat keys ($ks) and p_ref keys ($(keys(p_ref))) must match"))
@@ -637,12 +675,14 @@ function ltre(model_builder::Function, p_treat::NamedTuple, p_ref::NamedTuple;
         push!(conts, dk * sk)
     end
 
-    return (contributions=NamedTuple{ks}(Tuple(conts)),
-            differences=NamedTuple{ks}(Tuple(diffs)),
-            sensitivities=NamedTuple{ks}(Tuple(sens)),
-            lambda_treatment=λ_treat,
-            lambda_reference=λ_ref,
-            delta_lambda=λ_treat - λ_ref)
+    return (
+        contributions = NamedTuple{ks}(Tuple(conts)),
+        differences = NamedTuple{ks}(Tuple(diffs)),
+        sensitivities = NamedTuple{ks}(Tuple(sens)),
+        lambda_treatment = λ_treat,
+        lambda_reference = λ_ref,
+        delta_lambda = λ_treat - λ_ref,
+    )
 end
 
 """
@@ -660,8 +700,10 @@ Parameter-level (vital-rate) random-design LTRE for any model built via
 Returns a `NamedTuple` `(contributions, covariance_matrix, sensitivities,
 param_names, lambda_mean, var_lambda)`.
 """
-function ltre_random(model_builder::Function,
-                     param_samples::AbstractVector{<:NamedTuple}; pert::Real=1e-5)
+function ltre_random(
+        model_builder::Function,
+        param_samples::AbstractVector{<:NamedTuple}; pert::Real = 1.0e-5
+    )
     m = length(param_samples)
     m >= 2 || throw(ArgumentError("Need at least 2 parameter samples for random LTRE"))
     ks = keys(param_samples[1])
@@ -685,7 +727,7 @@ function ltre_random(model_builder::Function,
         p_plus = merge(p_mean, NamedTuple{(k,)}((means[c] + h,)))
         p_minus = merge(p_mean, NamedTuple{(k,)}((means[c] - h,)))
         s_vec[c] = (lambda(model_builder(p_plus)) - lambda(model_builder(p_minus))) /
-                   (2.0 * h)
+            (2.0 * h)
     end
 
     cov_mat = cov(X)
@@ -693,12 +735,14 @@ function ltre_random(model_builder::Function,
     lambdas = [lambda(model_builder(ps)) for ps in param_samples]
     var_lambda = var(lambdas)
 
-    return (contributions=contributions,
-            covariance_matrix=cov_mat,
-            sensitivities=NamedTuple{ks}(Tuple(s_vec)),
-            param_names=collect(ks),
-            lambda_mean=λ_mean,
-            var_lambda=var_lambda)
+    return (
+        contributions = contributions,
+        covariance_matrix = cov_mat,
+        sensitivities = NamedTuple{ks}(Tuple(s_vec)),
+        param_names = collect(ks),
+        lambda_mean = λ_mean,
+        var_lambda = var_lambda,
+    )
 end
 
 # --- Exact LTRE (fANOVA-based, Hernandez et al. 2023) ---
@@ -731,8 +775,10 @@ An `ExactLTREResult` with effects for each main effect and interaction term.
 - Complexity is O(2^p) where p = number of varying elements. Works well for p ≤ 15.
 - For larger p, set `maxint` to limit interaction order.
 """
-function exact_ltre(treatment::AbstractMatrix, reference::AbstractMatrix;
-                    maxint::Union{Int,Symbol}=:all, directional::Bool=false)
+function exact_ltre(
+        treatment::AbstractMatrix, reference::AbstractMatrix;
+        maxint::Union{Int, Symbol} = :all, directional::Bool = false
+    )
     size(treatment) == size(reference) ||
         throw(DimensionMismatch("Treatment and reference matrices must have the same dimensions"))
 
@@ -752,7 +798,7 @@ function exact_ltre(treatment::AbstractMatrix, reference::AbstractMatrix;
     baseline = directional ? vec_ref : (vec_treat .+ vec_ref) ./ 2
 
     # Generate all subsets up to maxint
-    max_order = maxint == :all ? p : min(Int(maxint), p)
+    max_order = _resolve_maxint(maxint, p)
     subsets = _generate_subsets(indices_varying, max_order)
 
     # Compute responses for each subset
@@ -789,8 +835,10 @@ Decomposes Var(λ) into exact main effects and interactions using fANOVA.
 For each subset S of varying parameters, all non-S parameters are fixed at
 their mean values and Var(λ) is computed over the resulting modified matrices.
 """
-function exact_ltre(mats::AbstractVector{<:AbstractMatrix};
-                    maxint::Union{Int,Symbol}=:all)
+function exact_ltre(
+        mats::AbstractVector{<:AbstractMatrix};
+        maxint::Union{Int, Symbol} = :all
+    )
     length(mats) >= 2 || throw(ArgumentError("Need at least 2 matrices"))
     n = size(mats[1], 1)
     n2 = n * n
@@ -811,7 +859,7 @@ function exact_ltre(mats::AbstractVector{<:AbstractMatrix};
 
     p == 0 && return ExactLTREResult{T}(Int[], T[], Vector{Int}[], :random, false)
 
-    max_order = maxint == :all ? p : min(Int(maxint), p)
+    max_order = _resolve_maxint(maxint, p)
     subsets = _generate_subsets(indices_varying, max_order)
 
     # Compute responses: Var(λ) with only subset elements varying
@@ -839,6 +887,15 @@ function exact_ltre(mats::AbstractVector{<:AbstractMatrix};
 end
 
 # --- Exact LTRE helpers ---
+
+function _resolve_maxint(maxint::Union{Int, Symbol}, p::Int)
+    if maxint isa Symbol
+        maxint === :all ||
+            throw(ArgumentError("maxint must be :all or an Int, got :$maxint"))
+        return p
+    end
+    return min(maxint, p)
+end
 
 """Generate all subsets of `indices` up to order `max_order`, starting with empty set."""
 function _generate_subsets(indices::Vector{Int}, max_order::Int)
@@ -871,7 +928,7 @@ function combinations(v::Vector{T}, k::Int) where {T}
         i == 0 && break
         indices[i] += 1
         for j in (i + 1):k
-            indices[j] = indices[j-1] + 1
+            indices[j] = indices[j - 1] + 1
         end
     end
     return result
@@ -881,8 +938,10 @@ end
 Compute effects from responses via inclusion-exclusion (Möbius inversion).
 Uses the G-matrix approach for small p, direct computation otherwise.
 """
-function _compute_effects(responses::Vector{T}, subsets::Vector{Vector{Int}},
-                          indices_varying::Vector{Int}) where {T}
+function _compute_effects(
+        responses::Vector{T}, subsets::Vector{Vector{Int}},
+        indices_varying::Vector{Int}
+    ) where {T}
     n_terms = length(subsets)
     effects = zeros(T, n_terms)
     effects[1] = responses[1]  # empty set response

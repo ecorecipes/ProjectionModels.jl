@@ -13,7 +13,7 @@ function area_under_curve(x::AbstractVector, y::AbstractVector)
     n < 2 && return zero(eltype(y))
     s = zero(promote_type(eltype(x), eltype(y)))
     for i in 1:(n - 1)
-        s += (x[i+1] - x[i]) * (y[i] + y[i+1]) / 2
+        s += (x[i + 1] - x[i]) * (y[i] + y[i + 1]) / 2
     end
     return s
 end

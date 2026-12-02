@@ -103,11 +103,11 @@
         # Cross-check: lambda should be max real eigenvalue from eigvals
         vals = eigvals(K_aug)
         λ_expected = maximum(real.(vals))
-        @test λ_aug ≈ λ_expected atol=1e-10
+        @test λ_aug ≈ λ_expected atol = 1.0e-10
 
         # Lagged model λ should differ from non-lagged P+F
         A_standard = P + F
-        @test !isapprox(lambda(K_aug), lambda(A_standard); atol=1e-4)
+        @test !isapprox(lambda(K_aug), lambda(A_standard); atol = 1.0e-4)
     end
 
     @testset "L=0 degeneration" begin
@@ -118,7 +118,7 @@
         F = zeros(2, 2)
         K_aug = expand_lag_matrix(P, F)
         # λ of augmented should equal λ of P
-        @test lambda(K_aug) ≈ lambda(P) atol=1e-10
+        @test lambda(K_aug) ≈ lambda(P) atol = 1.0e-10
     end
 
     @testset "net_repro_rate_lagged" begin
@@ -138,7 +138,7 @@
         # Multi-lag version should give same result for L=1
         tl = TimeLagStructure(1)
         R0_multi = net_repro_rate_lagged([P, F], tl)
-        @test R0_multi ≈ R0 atol=1e-10
+        @test R0_multi ≈ R0 atol = 1.0e-10
     end
 
     @testset "generation_time_lagged" begin

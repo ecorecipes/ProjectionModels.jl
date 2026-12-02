@@ -18,7 +18,7 @@ Result of quasi-extinction analysis.
 - `extinction_times`: Vector of extinction times per replicate (Inf if survived)
 - `cumulative_risk`: Cumulative probability of extinction at each time step
 """
-struct QuasiExtinctionResult{T<:Real}
+struct QuasiExtinctionResult{T <: Real}
     threshold::T
     prob_extinct::T
     mean_time_to_extinction::T
@@ -47,7 +47,7 @@ or a Markov-switching set of projection matrices.
 A [`QuasiExtinctionResult`](@ref) with extinction probability, mean time to
 extinction, replicate extinction times, and cumulative extinction risk curve.
 """
-function quasi_extinction(trajectories::AbstractMatrix; threshold::Real=1.0)
+function quasi_extinction(trajectories::AbstractMatrix; threshold::Real = 1.0)
     n_time, n_reps = size(trajectories)
     n_time >= 1 && n_reps >= 1 ||
         throw(ArgumentError("trajectories must be non-empty, got size $(size(trajectories))"))
@@ -78,11 +78,13 @@ function quasi_extinction(trajectories::AbstractMatrix; threshold::Real=1.0)
         cumulative[t] = count(x -> x <= t, ext_times) / n_reps
     end
 
-    return QuasiExtinctionResult{T}(T(threshold), prob_extinct,
-                                    mean_ext_time, ext_times, cumulative)
+    return QuasiExtinctionResult{T}(
+        T(threshold), prob_extinct,
+        mean_ext_time, ext_times, cumulative
+    )
 end
 
-function quasi_extinction(pop_sizes::AbstractVector{<:AbstractVector}; threshold::Real=1.0)
+function quasi_extinction(pop_sizes::AbstractVector{<:AbstractVector}; threshold::Real = 1.0)
     isempty(pop_sizes) && throw(ArgumentError("pop_sizes must not be empty"))
     n_reps = length(pop_sizes)
     n_time = maximum(length, pop_sizes)
@@ -98,27 +100,33 @@ function quasi_extinction(pop_sizes::AbstractVector{<:AbstractVector}; threshold
         end
     end
 
-    return quasi_extinction(trajectories; threshold=threshold)
+    return quasi_extinction(trajectories; threshold = threshold)
 end
 
-function quasi_extinction(sol::AbstractProjectionSolution; threshold::Real=1.0)
+function quasi_extinction(sol::AbstractProjectionSolution; threshold::Real = 1.0)
     totals = reshape([Float64(sum(u)) for u in sol.u], :, 1)
-    return quasi_extinction(totals; threshold=threshold)
+    return quasi_extinction(totals; threshold = threshold)
 end
 
-function quasi_extinction(sols::AbstractVector{<:AbstractProjectionSolution};
-                          threshold::Real=1.0)
+function quasi_extinction(
+        sols::AbstractVector{<:AbstractProjectionSolution};
+        threshold::Real = 1.0
+    )
     isempty(sols) && throw(ArgumentError("sols must not be empty"))
     pop_sizes = [[Float64(sum(u)) for u in s.u] for s in sols]
-    return quasi_extinction(pop_sizes; threshold=threshold)
+    return quasi_extinction(pop_sizes; threshold = threshold)
 end
 
-function quasi_extinction(kernels::AbstractVector{<:AbstractMatrix},
-                          env::MarkovEnvironment, n0::AbstractVector, tspan::Int;
-                          threshold::Real=1.0, n_reps::Int=100,
-                          initial_state::Union{Int,Symbol,Nothing}=nothing,
-                          rng::AbstractRNG=Random.default_rng())
-    res = project_markov(rng, kernels, env, n0, tspan;
-                         n_reps=n_reps, initial_state=initial_state)
-    return quasi_extinction(res.trajectories; threshold=threshold)
+function quasi_extinction(
+        kernels::AbstractVector{<:AbstractMatrix},
+        env::MarkovEnvironment, n0::AbstractVector, tspan::Int;
+        threshold::Real = 1.0, n_reps::Int = 100,
+        initial_state::Union{Int, Symbol, Nothing} = nothing,
+        rng::AbstractRNG = Random.default_rng()
+    )
+    res = project_markov(
+        rng, kernels, env, n0, tspan;
+        n_reps = n_reps, initial_state = initial_state
+    )
+    return quasi_extinction(res.trajectories; threshold = threshold)
 end

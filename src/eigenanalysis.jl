@@ -21,7 +21,7 @@ back to [`eigenanalysis_full`](@ref) (a dense `LinearAlgebra.eigen` call)
 so the result is always correct, at the cost of the fast path's typical
 performance advantage only in that (uncommon) case.
 """
-function eigenanalysis_power(A::AbstractMatrix; maxiter=2000, tol=1e-12)
+function eigenanalysis_power(A::AbstractMatrix; maxiter = 2000, tol = 1.0e-12)
     n = size(A, 1)
     Te = float(eltype(A))
 
@@ -93,7 +93,7 @@ function eigenanalysis_power(A::AbstractMatrix; maxiter=2000, tol=1e-12)
         v ./= vw
     end
 
-    return (lambda=real(λ), stable_dist=w, repro_value=v)
+    return (lambda = real(λ), stable_dist = w, repro_value = v)
 end
 
 """
@@ -122,5 +122,5 @@ function eigenanalysis_full(A::AbstractMatrix)
         v = v ./ vw
     end
 
-    return (lambda=λ, stable_dist=w, repro_value=v)
+    return (lambda = λ, stable_dist = w, repro_value = v)
 end

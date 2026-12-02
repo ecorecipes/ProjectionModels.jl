@@ -6,6 +6,10 @@ end
 StructuredPopulationCore.get_state(c::CoupledTestCounter) = c.value[]
 StructuredPopulationCore.set_state!(c::CoupledTestCounter, v) = (c.value[] = 2v)
 
+struct UnimplementedTestStateVar <: StructuredPopulationCore.AbstractStateVariable
+    name::Symbol
+end
+
 struct CoupledTestCarrier
     n::Base.RefValue{Float64}
 end
@@ -17,26 +21,30 @@ function StructuredPopulationCore.remove_fraction!(c::CoupledTestCarrier, fracti
     return (c.n[] *= 1 - fraction)
 end
 function StructuredPopulationCore.as_component(c::CoupledTestCarrier)
-    return StructuredPopulationCore.PopulationComponent{Float64,Nothing,CoupledTestCarrier}(nothing,
-                                                                                            c,
-                                                                                            [:all],
-                                                                                            :thing,
-                                                                                            :default,
-                                                                                            :default)
+    return StructuredPopulationCore.PopulationComponent{Float64, Nothing, CoupledTestCarrier}(
+        nothing,
+        c,
+        [:all],
+        :thing,
+        :default,
+        :default
+    )
 end
 
 @testset "Coupled systems (shared data layer)" begin
     SPC = StructuredPopulationCore
 
     @testset "nothing is exported from the core" begin
-        for name in (:PopulationComponent, :PopulationSystem, :Observable,
-                     :AbstractStateVariable, :AbstractInteractionRule, :AbstractScheduledEvent,
-                     :PulseRelease, :SingleDayRelease, :SprayEvent,
-                     :TransferRule, :ReproductionRule, :MortalityRule, :CustomRule,
-                     :get_state, :set_state!, :has_state, :total_population,
-                     :component_total, :component_totals, :by_species, :by_type, :by_patch,
-                     :inject!, :remove_fraction!, :apply_event!,
-                     :n_stages, :allocate, :supply_demand_index)
+        for name in (
+                :PopulationComponent, :PopulationSystem, :Observable,
+                :AbstractStateVariable, :AbstractInteractionRule, :AbstractScheduledEvent,
+                :PulseRelease, :SingleDayRelease, :SprayEvent,
+                :TransferRule, :ReproductionRule, :MortalityRule, :CustomRule,
+                :get_state, :set_state!, :has_state, :total_population,
+                :component_total, :component_totals, :by_species, :by_type, :by_patch,
+                :inject!, :remove_fraction!, :apply_event!,
+                :n_stages, :allocate, :supply_demand_index,
+            )
             @test isdefined(SPC, name)
             @test !Base.isexported(SPC, name)
         end
@@ -44,14 +52,14 @@ end
 
     @testset "components" begin
         A = [0.0 2.0; 0.5 0.0]
-        comp = SPC.PopulationComponent(A, [1, 2]; species=:fly, type=:wild, patch=:north)
+        comp = SPC.PopulationComponent(A, [1, 2]; species = :fly, type = :wild, patch = :north)
         @test comp isa SPC.PopulationComponent{Float64}
         @test comp.population == [1.0, 2.0]
         @test comp.stage_names == [:stage_1, :stage_2]
         @test (comp.species, comp.type, comp.patch) == (:fly, :wild, :north)
         @test comp.model === A
 
-        named = SPC.PopulationComponent(A, [1.0, 2.0]; stage_names=[:juv, :ad])
+        named = SPC.PopulationComponent(A, [1.0, 2.0]; stage_names = [:juv, :ad])
         @test named.stage_names == [:juv, :ad]
         @test (named.species, named.type, named.patch) == (:default, :default, :default)
 
@@ -67,35 +75,53 @@ end
 
         @test_throws ArgumentError SPC.PopulationComponent(A, Float64[])
         @test_throws DimensionMismatch SPC.PopulationComponent(A, [1.0, 2.0, 3.0])
-        @test_throws DimensionMismatch SPC.PopulationComponent(A, [1.0, 2.0];
-                                                               stage_names=[:a])
-        @test_throws DimensionMismatch SPC.PopulationComponent((sys, day, p) -> A,
-                                                               [1.0, 2.0]; stage_names=[:a])
+        @test_throws DimensionMismatch SPC.PopulationComponent(
+            A, [1.0, 2.0];
+            stage_names = [:a]
+        )
+        @test_throws DimensionMismatch SPC.PopulationComponent(
+            (sys, day, p) -> A,
+            [1.0, 2.0]; stage_names = [:a]
+        )
     end
 
     A = [0.0 2.0; 0.5 0.0]
-    make_system(; state=NamedTuple()) = SPC.PopulationSystem(:a =>
-                                                                 SPC.PopulationComponent(A,
-                                                                                         [1.0,
-                                                                                          2.0];
-                                                                                         species=:fly,
-                                                                                         type=:wild,
-                                                                                         patch=:north),
-                                                             :b =>
-                                                                 SPC.PopulationComponent(A,
-                                                                                         [3.0,
-                                                                                          4.0];
-                                                                                         species=:fly,
-                                                                                         type=:sterile,
-                                                                                         patch=:south),
-                                                             :c =>
-                                                                 SPC.PopulationComponent(A,
-                                                                                         [5.0,
-                                                                                          6.0];
-                                                                                         species=:wasp,
-                                                                                         type=:wild,
-                                                                                         patch=:north);
-                                                             state=state)
+    make_system(; state = NamedTuple()) = SPC.PopulationSystem(
+        :a =>
+            SPC.PopulationComponent(
+            A,
+            [
+                1.0,
+                2.0,
+            ];
+            species = :fly,
+            type = :wild,
+            patch = :north
+        ),
+        :b =>
+            SPC.PopulationComponent(
+            A,
+            [
+                3.0,
+                4.0,
+            ];
+            species = :fly,
+            type = :sterile,
+            patch = :south
+        ),
+        :c =>
+            SPC.PopulationComponent(
+            A,
+            [
+                5.0,
+                6.0,
+            ];
+            species = :wasp,
+            type = :wild,
+            patch = :north
+        );
+        state = state
+    )
 
     @testset "systems" begin
         sys = make_system()
@@ -106,8 +132,8 @@ end
         @test sys[:b].population == [3.0, 4.0]
         @test [name for (name, _) in pairs(sys)] == [:a, :b, :c]
         @test sprint(show, sys) == "PopulationSystem(3 components: a, b, c)"
-        @test sprint(show, make_system(state=(x=1,))) ==
-              "PopulationSystem(3 components: a, b, c, 1 state vars)"
+        @test sprint(show, make_system(state = (x = 1,))) ==
+            "PopulationSystem(3 components: a, b, c, 1 state vars)"
 
         @test SPC.total_population(sys) == 21.0
         @test SPC.total_population([1.0, 2.0]) == 3.0
@@ -119,8 +145,10 @@ end
 
         # Element types are promoted, and vector carriers are copied
         comp = SPC.PopulationComponent(A, Float32[1, 2])
-        mixed = SPC.PopulationSystem(:x => comp,
-                                     :y => SPC.PopulationComponent(A, [1.0, 2.0]))
+        mixed = SPC.PopulationSystem(
+            :x => comp,
+            :y => SPC.PopulationComponent(A, [1.0, 2.0])
+        )
         @test mixed isa SPC.PopulationSystem{Float64}
         @test eltype(mixed[:x].population) == Float64
         mixed[:x].population[1] = 50.0
@@ -130,12 +158,12 @@ end
         @test_throws ArgumentError SPC.PopulationSystem(:x => comp, :x => comp)
         @test_throws ArgumentError SPC.PopulationSystem(:x => [1.0, 2.0])
         @test_throws ArgumentError SPC.as_component(1.0)
-        @test_throws ArgumentError SPC.PopulationSystem(:x => comp; state=3)
+        @test_throws ArgumentError SPC.PopulationSystem(:x => comp; state = 3)
     end
 
     @testset "plain state" begin
         counts = [1, 2]
-        sys = make_system(state=(level=2.0, counts=counts))
+        sys = make_system(state = (level = 2.0, counts = counts))
         @test SPC.has_state(sys, :level) && !SPC.has_state(sys, :other)
         @test SPC.get_state(sys, :level) == 2.0
         # Plain values are copied in
@@ -147,17 +175,17 @@ end
         @test SPC.get_state(sys, :new) == :created
         @test_throws KeyError SPC.get_state(sys, :missing)
 
-        @test SPC.get_state(make_system(state=Dict("k" => 1)), :k) == 1
-        @test SPC.get_state(make_system(state=[:k => 1, :m => 2]), :m) == 2
+        @test SPC.get_state(make_system(state = Dict("k" => 1)), :k) == 1
+        @test SPC.get_state(make_system(state = [:k => 1, :m => 2]), :m) == 2
     end
 
     @testset "state variables are held by reference" begin
         counter = CoupledTestCounter(:count, Ref(1.0))
         other = CoupledTestCounter(:other, Ref(5.0))
-        sys = make_system(state=[counter, other])
+        sys = make_system(state = [counter, other])
         @test sys.state[:count] === counter
         @test collect(keys(sys.state)) ==
-              collect(keys(Dict{Symbol,Any}(sv.name => sv for sv in [counter, other])))
+            collect(keys(Dict{Symbol, Any}(sv.name => sv for sv in [counter, other])))
         @test SPC.get_state(sys, :count) == 1.0
         SPC.set_state!(sys, :count, 4.0)       # goes through the variable's own method
         @test counter.value[] == 8.0
@@ -170,7 +198,12 @@ end
         SPC.set_state!(sys, :count, replacement)
         @test sys.state[:count] === replacement
 
-        @test isempty(make_system(state=SPC.AbstractStateVariable[]).state)
+        @test isempty(make_system(state = SPC.AbstractStateVariable[]).state)
+
+        unimpl = UnimplementedTestStateVar(:missing_impl)
+        sys_unimpl = make_system(state = [unimpl])
+        @test_throws MethodError SPC.get_state(sys_unimpl, :missing_impl)
+        @test_throws MethodError SPC.set_state!(sys_unimpl, :missing_impl, 1.0)
     end
 
     @testset "inject! and remove_fraction!" begin
@@ -206,27 +239,31 @@ end
         @test (pulse.stage_idx, pulse.amount, pulse.interval) == (1, 2.0, 3)
         @test pulse.end_day == typemax(Int)
 
-        positional = SPC.PulseRelease(:a, 2, 5, 7; start_day=1, end_day=20, name=:weekly)
+        positional = SPC.PulseRelease(:a, 2, 5, 7; start_day = 1, end_day = 20, name = :weekly)
         @test (positional.stage_idx, positional.amount, positional.interval) == (2, 5.0, 7)
         @test (positional.start_day, positional.end_day, positional.name) ==
-              (1, 20, :weekly)
+            (1, 20, :weekly)
         @test SPC.PulseRelease(:a, 2, 5, 7).start_day == 0
 
         @test_throws ArgumentError SPC.PulseRelease(:a, 1.0, 0)
         @test_throws ArgumentError SPC.PulseRelease(:a, -1.0, 2)
-        @test_throws ArgumentError SPC.PulseRelease(:a, 1.0, 2; stage_idx=0)
+        @test_throws ArgumentError SPC.PulseRelease(:a, 1.0, 2; stage_idx = 0)
         @test_throws ArgumentError SPC.PulseRelease(:a, 0, 1.0, 2)
 
         sys = make_system()
         fired = [SPC.apply_event!(pulse, sys, day, nothing) for day in 0:6]
         @test fired == [true, false, false, true, false, false, true]
         @test sys[:a].population == [7.0, 2.0]
-        @test SPC.apply_event!(SPC.PulseRelease(:a, 1.0, 2; start_day=4, end_day=6), sys, 2,
-                               nothing) == false
-        @test SPC.apply_event!(SPC.PulseRelease(:a, 1.0, 2; start_day=4, end_day=6), sys, 8,
-                               nothing) == false
+        @test SPC.apply_event!(
+            SPC.PulseRelease(:a, 1.0, 2; start_day = 4, end_day = 6), sys, 2,
+            nothing
+        ) == false
+        @test SPC.apply_event!(
+            SPC.PulseRelease(:a, 1.0, 2; start_day = 4, end_day = 6), sys, 8,
+            nothing
+        ) == false
 
-        single = SPC.SingleDayRelease(:b, 10.0, 5; stage_idx=2)
+        single = SPC.SingleDayRelease(:b, 10.0, 5; stage_idx = 2)
         @test single.name == :release_b
         @test SPC.SingleDayRelease(:b, 2, 10, 5) == single
         @test !SPC.apply_event!(single, sys, 4, nothing)
@@ -252,35 +289,35 @@ end
 
         # The form with an environment argument falls back to the form without
         before = copy(sys[:b].population)
-        @test SPC.apply_event!(SPC.SingleDayRelease(:b, 1.0, 7), sys, (T=20.0,), 7, nothing)
+        @test SPC.apply_event!(SPC.SingleDayRelease(:b, 1.0, 7), sys, (T = 20.0,), 7, nothing)
         @test sys[:b].population == before .+ [1.0, 0.0]
     end
 
     @testset "rules and observables" begin
         f = (args...) -> 0.5
 
-        tr = SPC.TransferRule(:a, :b, f; source_stage=2, target_stage=1)
+        tr = SPC.TransferRule(:a, :b, f; source_stage = 2, target_stage = 1)
         @test tr isa SPC.AbstractInteractionRule
         @test tr.name == :a_to_b
         @test (tr.source, tr.source_stage, tr.target, tr.target_stage) == (:a, 2, :b, 1)
         @test tr.fraction_fn === f
         positional = SPC.TransferRule(:a, 2, :b, 1, f)
         @test positional == tr
-        @test SPC.TransferRule(:a, 2, :b, 1, f; name=:move).name == :move
+        @test SPC.TransferRule(:a, 2, :b, 1, f; name = :move).name == :move
 
-        rr = SPC.ReproductionRule(:a, f; stage=2)
+        rr = SPC.ReproductionRule(:a, f; stage = 2)
         @test (rr.name, rr.target, rr.stage) == (:reproduce_a, :a, 2)
         @test rr.reproduction_fn === f
         @test SPC.ReproductionRule(:a, 2, f) == rr
         @test SPC.ReproductionRule(:a, f).stage == 1
-        @test_throws ArgumentError SPC.ReproductionRule(:a, f; stage=0)
+        @test_throws ArgumentError SPC.ReproductionRule(:a, f; stage = 0)
         @test_throws ArgumentError SPC.ReproductionRule(:a, 0, f)
 
         mr = SPC.MortalityRule(:a, f)
         @test (mr.name, mr.target, mr.stage) == (:mortality_a, :a, 0)
         @test mr.mortality_fn === f
-        @test SPC.MortalityRule(:a, f; stage=2, name=:cull).stage == 2
-        @test_throws ArgumentError SPC.MortalityRule(:a, f; stage=-1)
+        @test SPC.MortalityRule(:a, f; stage = 2, name = :cull).stage == 2
+        @test_throws ArgumentError SPC.MortalityRule(:a, f; stage = -1)
 
         cr = SPC.CustomRule(:custom, f)
         @test cr isa SPC.AbstractInteractionRule

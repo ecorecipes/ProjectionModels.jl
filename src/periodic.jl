@@ -33,7 +33,7 @@ B_k = A_{k-1} \\cdots A_1 A_p \\cdots A_{k+1} A_k
 For `phase = 1`, `B_1 = A_p * ... * A_2 * A_1`. All phase monodromy matrices
 share the same dominant eigenvalue ``\\lambda_{\\text{annual}} = \\rho(B_k)``.
 """
-function periodic_monodromy(matrices::AbstractVector{<:AbstractMatrix}, phase::Int=1)
+function periodic_monodromy(matrices::AbstractVector{<:AbstractMatrix}, phase::Int = 1)
     _validate_periodic_matrices(matrices)
     p = length(matrices)
     1 <= phase <= p || throw(ArgumentError("phase ($phase) must lie in 1:$p"))

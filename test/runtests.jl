@@ -16,30 +16,32 @@ using LinearAlgebra
     end
 
     # Test matrix: Leslie-style 3x3
-    A = [0.0 3.0 1.0;
-         0.5 0.0 0.0;
-         0.0 0.3 0.0]
+    A = [
+        0.0 3.0 1.0;
+        0.5 0.0 0.0;
+        0.0 0.3 0.0
+    ]
 
     @testset "eigenanalysis_power" begin
         ea = eigenanalysis_power(A)
         @test ea.lambda > 0
         @test length(ea.stable_dist) == 3
-        @test sum(ea.stable_dist) ≈ 1.0 atol=1e-6
+        @test sum(ea.stable_dist) ≈ 1.0 atol = 1.0e-6
         @test all(ea.stable_dist .>= 0)
-        @test dot(ea.repro_value, ea.stable_dist) ≈ 1.0 atol=1e-6
+        @test dot(ea.repro_value, ea.stable_dist) ≈ 1.0 atol = 1.0e-6
     end
 
     @testset "eigenanalysis_full" begin
         ea = eigenanalysis_full(A)
         @test ea.lambda > 0
-        @test sum(ea.stable_dist) ≈ 1.0 atol=1e-6
-        @test dot(ea.repro_value, ea.stable_dist) ≈ 1.0 atol=1e-6
+        @test sum(ea.stable_dist) ≈ 1.0 atol = 1.0e-6
+        @test dot(ea.repro_value, ea.stable_dist) ≈ 1.0 atol = 1.0e-6
     end
 
     @testset "eigenanalysis agreement" begin
         ea_p = eigenanalysis_power(A)
         ea_f = eigenanalysis_full(A)
-        @test ea_p.lambda ≈ ea_f.lambda atol=1e-8
+        @test ea_p.lambda ≈ ea_f.lambda atol = 1.0e-8
     end
 
     @testset "eigenanalysis_power on an imprimitive (periodic) matrix" begin
@@ -50,33 +52,35 @@ using LinearAlgebra
         # fall back to eigenanalysis_full instead of silently returning a
         # non-converged, arbitrary result.
         s1, s2, F = 0.6, 0.5, 4.0
-        Aperiodic = [0.0 0.0 F;
-                     s1 0.0 0.0;
-                     0.0 s2 0.0]
+        Aperiodic = [
+            0.0 0.0 F;
+            s1 0.0 0.0;
+            0.0 s2 0.0
+        ]
         @test is_primitive(Aperiodic) == false
 
         λ_known = cbrt(s1 * s2 * F)
         ea_p = eigenanalysis_power(Aperiodic)
         ea_f = eigenanalysis_full(Aperiodic)
-        @test ea_p.lambda ≈ λ_known atol=1e-8
-        @test ea_p.lambda ≈ ea_f.lambda atol=1e-8
-        @test sum(ea_p.stable_dist) ≈ 1.0 atol=1e-8
+        @test ea_p.lambda ≈ λ_known atol = 1.0e-8
+        @test ea_p.lambda ≈ ea_f.lambda atol = 1.0e-8
+        @test sum(ea_p.stable_dist) ≈ 1.0 atol = 1.0e-8
         @test all(ea_p.stable_dist .>= 0)
-        @test dot(ea_p.repro_value, ea_p.stable_dist) ≈ 1.0 atol=1e-6
+        @test dot(ea_p.repro_value, ea_p.stable_dist) ≈ 1.0 atol = 1.0e-6
     end
 
     @testset "lambda (matrix)" begin
         λ = lambda(A)
-        @test λ ≈ eigenanalysis_full(A).lambda atol=1e-10
+        @test λ ≈ eigenanalysis_full(A).lambda atol = 1.0e-10
         # Known: for [0 3; 0.5 0], λ = sqrt(1.5) ≈ 1.2247
         A2 = [0.0 3.0; 0.5 0.0]
-        @test lambda(A2) ≈ sqrt(1.5) atol=1e-10
+        @test lambda(A2) ≈ sqrt(1.5) atol = 1.0e-10
     end
 
     @testset "stable_distribution (matrix)" begin
         w = stable_distribution(A)
         @test length(w) == 3
-        @test sum(w) ≈ 1.0 atol=1e-10
+        @test sum(w) ≈ 1.0 atol = 1.0e-10
         @test all(w .>= 0)
     end
 
@@ -84,19 +88,19 @@ using LinearAlgebra
         v = reproductive_value(A)
         w = stable_distribution(A)
         @test length(v) == 3
-        @test dot(v, w) ≈ 1.0 atol=1e-6
+        @test dot(v, w) ≈ 1.0 atol = 1.0e-6
     end
 
     @testset "sensitivity (matrix)" begin
         S = sensitivity(A)
         @test size(S) == (3, 3)
-        @test all(S .>= -1e-10)
+        @test all(S .>= -1.0e-10)
     end
 
     @testset "elasticity (matrix)" begin
         E = elasticity(A)
         @test size(E) == (3, 3)
-        @test sum(E) ≈ 1.0 atol=0.01
+        @test sum(E) ≈ 1.0 atol = 0.01
     end
 
     @testset "damping_ratio (matrix)" begin
@@ -141,4 +145,6 @@ using LinearAlgebra
     include("test_coupled_systems.jl")
     include("test_coupled_stepping.jl")
     include("test_b5_features.jl")
+    include("test_aqua.jl")
+    include("test_jet.jl")
 end
