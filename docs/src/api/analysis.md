@@ -68,6 +68,17 @@ quasi_extinction
 QuasiExtinctionResult
 ```
 
+## Exact demographic operators
+
+Exact analytical moments and absorbing extinction probabilities for discrete-time
+multitype branching (Multinomial survival/transition + Poisson fecundity) models.
+
+```@docs
+demographic_step_covariance
+demographic_moments
+extinction_pgf
+```
+
 ## Demographic stochasticity and individual samplers
 
 ```@docs

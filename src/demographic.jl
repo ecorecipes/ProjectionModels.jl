@@ -14,9 +14,13 @@ Two layers are provided:
    realizer [`gillespie`](@ref). This is the substrate the continuous-time backends
    (finite-state CTMC, PSPM/PDMP) build on.
 
-The samplers here are dependency-light (Knuth's Poisson for small means, a Normal
-approximation for large means). For exact large-mean sampling, a consumer holding
-`Distributions.jl` can supply its own draws.
+The samplers here are dependency-light (Knuth's exact Poisson for `λ < 30`, exact
+geometric waiting-time / Bernoulli Binomial for `n * min(p, 1 - p) < 30` or `n <= 64`,
+and rounded Normal approximations at larger means/counts, which add approximately `+1/12`
+Sheppard rounding variance per rounded draw). The analytical operators
+[`demographic_moments`](@ref) and [`extinction_pgf`](@ref) describe the exact nominal
+Multinomial + Poisson branching law without this large-mean Normal approximation. For exact
+large-mean sampling, a consumer holding `Distributions.jl` can supply its own draws.
 """
 
 # ----------------------------------------------------------------------------
@@ -26,9 +30,14 @@ approximation for large means). For exact large-mean sampling, a consumer holdin
 """
     rand_poisson(rng, λ)
 
-Draw a `Poisson(λ)` integer. Uses Knuth's exact algorithm for `λ < 30` and a
-Normal approximation (matching mean and variance, rounded to a nonnegative
-integer) for larger `λ`.
+Draw a `Poisson(λ)` integer. Uses Knuth's exact algorithm for `λ < 30` and switches to a
+rounded Normal approximation (`max(0, round(Int, λ + sqrt(λ) * randn(rng)))`) for
+`λ >= 30`.
+
+Because rounding a continuous Normal draw to the nearest integer adds Sheppard's
+quantization variance (`≈ +1/12`), the `λ >= 30` branch has variance `≈ λ + 1/12` rather
+than exact `λ`. The exact analytical operators [`demographic_moments`](@ref) and
+[`extinction_pgf`](@ref) describe the exact nominal Multinomial + Poisson law.
 """
 function rand_poisson(rng::AbstractRNG, λ::Real)
     λ <= 0 && return 0
@@ -86,9 +95,14 @@ end
 Draw a `Binomial(n, p)` integer. Uses exact sampling whenever
 `n * min(p, 1 - p) < 30` (via symmetry `p > 0.5 → n - Binomial(n, 1 - p)`,
 the exact O(np) geometric waiting-time algorithm for `n * p < 30`, and direct
-Bernoulli summation for `n ≤ 64`), and falls back to a Normal approximation
-(matching mean and variance, rounded and clamped to `[0, n]`) only when both
-`n * p ≥ 30` and `n * (1 - p) ≥ 30`.
+Bernoulli summation for `n ≤ 64`), and switches to a rounded, clamped Normal
+approximation (`clamp(round(Int, n*p + sqrt(n*p*(1-p)) * randn(rng)), 0, n)`)
+when both `n * p ≥ 30` and `n * (1 - p) ≥ 30` (and `n > 64`).
+
+Rounding the continuous Normal draw adds Sheppard's quantization variance
+(`≈ +1/12`), so the large-count branch has variance `≈ n * p * (1 - p) + 1/12`.
+The analytical operators [`demographic_moments`](@ref) and [`extinction_pgf`](@ref)
+describe the exact nominal Multinomial + Poisson law.
 """
 function rand_binomial(rng::AbstractRNG, n::Integer, p::Real)
     (n <= 0 || p <= 0) && return 0
@@ -123,6 +137,13 @@ draws (the standard "stick-breaking" construction: destination `i` draws
 individuals from those not yet assigned) rather than one categorical draw per
 individual, so a source class of `n[j]` individuals costs `O(k)` `Binomial`
 draws instead of `O(n[j])` — identical distribution, no per-individual loop.
+
+Because [`rand_binomial`](@ref) and [`rand_poisson`](@ref) switch to rounded Normal
+approximations when component means / `n * min(p, 1 - p) >= 30` (adding `≈ +1/12`
+Sheppard rounding variance per rounded component), `demographic_step!` is exact in the
+small/moderate count regime (`< 30`) and exhibits that small rounding variance offset at
+larger counts. The analytical operators [`demographic_moments`](@ref) and
+[`extinction_pgf`](@ref) describe the exact nominal Multinomial + Poisson law.
 
 Returns `n_next`.
 """

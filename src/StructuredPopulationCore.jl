@@ -116,6 +116,10 @@ export DemographicReaction, DemographicReactionSystem
 export propensities!, total_propensity, apply_reaction!, gillespie
 export generator_reactions, num_reactions, cle_drift!, cle_noise!
 
+# Exact analytical demographic-stochasticity operators (moments + PGF extinction)
+include("demographic_exact.jl")
+export demographic_step_covariance, demographic_moments, extinction_pgf
+
 # Individual-level vital-rate samplers (for individual-based / ECS realizations)
 include("individual_samplers.jl")
 export sample_survives, sample_growth, sample_recruit
